@@ -25,24 +25,19 @@ Not created yet, by design: `Corefinity.Domain.Tests`, `Corefinity.DocumentProce
 `Corefinity.OperationEngine.Tests` (created with the first code they test, in M1/M3/M7), and docs `DATA_MODEL.md`,
 `JSON_CONTRACTS.md` and `SECURITY.md` (M1/M4/M2).
 
-## Milestone 1 — Domain and persistence (next)
+## Milestone 1 — Domain and persistence ✅ (2026-12-15)
 
-Scope:
-1. Domain: `Project`, `Document`, `DocumentRevision` (immutable, content hash, never overwritten), `SourceReference`
-   (extensible per format: spreadsheet cell, PDF page, DOCX paragraph, …), initial `EngineeringEntity` with common
-   identity/classification and a typed-attribute strategy. Strongly typed identifiers. Domain invariants with tests.
-2. Decide and record: identifier strategy, typed-attribute storage (D-0xx), revision/hash rules.
-3. Infrastructure: EF Core 10 + SQLite (`Microsoft.EntityFrameworkCore.Sqlite`, licence/version check first),
-   `DbContext`, entity configurations, provider-specific settings kept in Infrastructure (PostgreSQL-ready).
-4. Initial migration committed under `Infrastructure/Persistence/Migrations`. Design-time factory so migrations
-   don't need the WPF host.
-5. Repositories / unit of work only where use cases need them. Application abstractions for persistence.
-6. Tests: new `Corefinity.Domain.Tests`. Infrastructure tests against real SQLite (file or in-memory connection,
-   not the EF in-memory provider) covering relationships, revision immutability and round-trips.
-7. Docs: `DATA_MODEL.md`, DECISIONS updates.
+Delivered:
+- Domain: `Project` (+ `ProjectCode`), `Document`/`DocumentRevision` (+ `ContentHash`, `DocumentFormat`,
+  `RevisionProcessingStatus`), `SourceReference` hierarchy (spreadsheet cell, document paragraph, document table
+  cell), `EngineeringEntity` (+ `EntityTag`, `AttributeKey`, `AttributeValue`, `AttributeEntry`). Strongly typed ids.
+- Infrastructure: `CorefinityDbContext`, entity configurations, generic id converter, save-time guards for revision
+  and source-reference immutability, `InitialCreate` migration, design-time factory, `IDatabaseInitializer`.
+- Local `dotnet-ef` tool manifest. New `Corefinity.Domain.Tests`; real-SQLite persistence tests.
+- Decisions D-015 (updated), D-018 – D-021. `DATA_MODEL.md`.
+- Fixed: architecture test failing since the Revit 2026.0 build change (add-in `UseWPF`), see D-015.
 
-Acceptance: projects, documents, revisions and source references persist and reload correctly in SQLite; a new
-revision never overwrites a previous one; architecture tests still pass (Domain has no EF dependency); 0 warnings.
+Verified on Windows (.NET SDK 10.0.302): Release build 0 warnings; 127/127 tests; `dotnet format` clean.
 
 ## Milestone 2 — Desktop project management
 WPF shell, navigation, project create/select, document registration; MVVM toolkit (D-008) and file logging (D-009)

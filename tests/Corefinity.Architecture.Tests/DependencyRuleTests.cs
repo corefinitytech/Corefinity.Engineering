@@ -68,11 +68,15 @@ public class DependencyRuleTests
         Assert.All(packages, p => Assert.Matches(@"^Microsoft\.Extensions\.[A-Za-z.]+\.Abstractions$", p));
     }
 
+    /// <summary>
+    /// Only Desktop presents UI. The Revit add-in also sets UseWPF/UseWindowsForms because RevitAPIUI is built on
+    /// both frameworks (ribbon icons, task dialogs); it still never references the desktop app (D-015).
+    /// </summary>
     [Fact]
-    public void NoProjectOtherThanDesktop_UsesWpfOrWinForms()
+    public void OnlyDesktopAndRevitAddin_UseWpfOrWinForms()
     {
         var offenders = ProjectGraph.SourceProjects.Values
-            .Where(p => p.Name != Desktop)
+            .Where(p => p.Name != Desktop && p.Name != RevitAddin)
             .Where(p => IsTrue(p, "UseWPF") || IsTrue(p, "UseWindowsForms"))
             .Select(p => p.Name)
             .ToArray();

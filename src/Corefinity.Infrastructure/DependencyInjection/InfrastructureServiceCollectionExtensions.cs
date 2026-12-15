@@ -1,6 +1,8 @@
 using Corefinity.Application.Common.Abstractions;
 using Corefinity.Infrastructure.FileStorage;
+using Corefinity.Infrastructure.Persistence;
 
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -23,6 +25,16 @@ public static class InfrastructureServiceCollectionExtensions
 
         services.TryAddSingleton<ILocalDataLocation, LocalDataLocation>();
         services.TryAddSingleton(TimeProvider.System);
+
+        services.AddOptions<PersistenceOptions>().Bind(configuration.GetSection(PersistenceOptions.SectionName));
+        services.AddDbContext<CorefinityDbContext>((provider, options) =>
+        {
+            var connectionString = SqliteConnectionStrings.Resolve(
+                provider.GetRequiredService<IOptions<PersistenceOptions>>().Value,
+                provider.GetRequiredService<ILocalDataLocation>());
+            options.UseSqlite(connectionString);
+        });
+        services.TryAddSingleton<IDatabaseInitializer, DatabaseInitializer>();
 
         return services;
     }

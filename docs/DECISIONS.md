@@ -82,11 +82,12 @@ Default `net10.0-windows` per spec, overridable via `RevitTargetFramework`. Revi
 Autodesk previewed 2026 on .NET 10 in April 2026. Confirm the runtime of the authorised 2026.5.1 install.
 If it is .NET 8, the add-in and `Corefinity.Contracts` need `net8.0` (multi-targeting Contracts is the likely fix).
 
-## D-015 Revit add-in UI and WPF — Open (M6)
-Spec: add-in "never on WPF or desktop UI". Implemented as: no reference to Desktop, no `UseWPF`. Note that Revit
-ribbon buttons take WPF `ImageSource` icons and any in-Revit dialog is WPF. M6 must decide whether the add-in may use
-WPF *for its own minimal Revit-side UI* (still never the desktop app's UI). Proposed: allow that, with an updated
-architecture test.
+## D-015 Revit add-in UI and WPF — Proposed (updated M1)
+Spec: add-in "never on WPF or desktop UI". RevitAPIUI itself is built on WPF and WinForms, and referencing it from a
+project without `UseWPF`/`UseWindowsForms` produces framework conflicts (found when building against Revit 2026.0).
+Decision: the add-in sets both properties, and the architecture test allows exactly Desktop and the add-in to do so.
+The add-in still never references `Corefinity.Desktop`, and it has no custom windows: it uses Revit's ribbon and
+`TaskDialog` only. Interpreted as: "never on the desktop app's UI".
 
 ## D-016 Local data location — Proposed
 Default `%LOCALAPPDATA%\Corefinity\Engineering` with `Projects` and `Logs` subfolders. Override with
@@ -97,13 +98,45 @@ Project workspace layout inside it is M1/M2 work.
 Unhandled dispatcher exceptions are logged, shown to the user and marked handled, so the shell keeps running.
 Revisit once persistence exists: a fault mid-write may need to close the affected project or the application.
 
+## D-018 Identifiers: strongly typed GUID v7, generated in the domain — Proposed (M1)
+Each aggregate/entity has its own `readonly record struct` id wrapping a `Guid` (`ProjectId`, `DocumentId`, …).
+New ids are `Guid.CreateVersion7()` (time-ordered, .NET 9+ BCL). Why: identity exists before persistence (so
+contracts and source references can be built in memory), ids are globally unique for exchange packages and future
+multi-user/PostgreSQL use, and v7 ordering keeps B-tree inserts sequential. Rejected: database-generated integers
+(need a round-trip, leak between installations) and plain `Guid` everywhere (ids of different types get mixed up).
+Ids are stored as `Guid` columns via one generic converter.
+
+## D-019 EF Core 10 + SQLite provider; migrations tooling — Accepted (spec §5), details Proposed (M1)
+`Microsoft.EntityFrameworkCore.Sqlite` 10.0.16 (MIT, Microsoft; pulls SQLitePCLRaw, Apache-2.0, and the SQLite
+native library, public domain). `Microsoft.EntityFrameworkCore.Design` 10.0.16 (MIT) is build-time only
+(`PrivateAssets=all`). `dotnet-ef` 10.0.16 is a repository-local tool (`.config/dotnet-tools.json`). EF 11.x exists
+but targets .NET 11; 10.0.x matches the .NET 10 LTS runtime (same reasoning as D-002).
+PostgreSQL readiness: no raw SQL in the application, enums as strings, Guid keys, decimal attributes with explicit
+precision. The only SQLite-specific mapping is `DateTimeOffset` → UTC ticks, applied when the provider is SQLite.
+Moving to PostgreSQL would need its own migration set (EF migrations are provider-specific).
+One database per installation (`corefinity.db` in the data root), not one per project: cross-project lists are
+simple, and project isolation is by `ProjectId` foreign keys.
+
+## D-020 Typed attribute storage (EAV with typed columns) — Proposed (M1)
+Context: §8 asks for discipline-neutral entities with extensible typed attributes and no unvalidated JSON.
+Options: (a) one table per entity type (rigid, needs code per discipline), (b) JSON column (unvalidated, hard to
+query portably), (c) attribute rows with one column per value type. Decision: (c). `AttributeKey` is a configurable
+lower-case identifier, `AttributeValue` is Text | Number(+unit) | Boolean, validated in the domain. Trade-off: no
+database-level type per key yet; a per-customer attribute catalogue (key → expected kind/unit) is a later,
+configuration-driven addition. Units are stored as written and not converted.
+
+## D-021 Document revision rules — Proposed (M1)
+Revision = one imported file, numbered sequentially per document. Content identity is SHA-256 of the exact bytes.
+Re-importing identical content is rejected with the existing revision number (not silently ignored, not duplicated).
+Revisions and source references are permanent and their file facts immutable; enforced in the domain and again at
+`SaveChanges`. A source label (e.g. "C02") is kept as free text and never used for ordering.
+
 ---
 
 ## Open items carried from master context §18
 - XLSX/CSV and DOCX libraries (M3), PDF library (later), after licence/compatibility checks.
 - Revit communication mechanism beyond JSON packages in the project workspace (M6).
-- Exact domain relationships and attribute extensibility strategy (M1). Also identifier strategy (e.g. GUID v7
-  vs. sequential), and how typed engineering attributes are stored without unvalidated JSON blobs.
+- Exact domain relationships: initial ones decided in M1 (D-018, D-020, D-021); later concepts per milestone.
 - Future AI provider integration, customer configuration model, multi-user/PostgreSQL migration strategy.
 - Qatar prospect requirements: **none captured. Do not infer.**
 - Source hosting: no remote repository exists yet (owner to decide; proposed `corefinitytech/Corefinity.Engineering`, private).

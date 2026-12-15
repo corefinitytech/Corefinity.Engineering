@@ -1,6 +1,6 @@
 # Architecture
 
-*Reflects the code as of Milestone 0. Intended future structure is marked as such.*
+*Reflects the code as of Milestone 1. Intended future structure is marked as such.*
 
 ## Style
 
@@ -12,13 +12,13 @@ infrastructure, no plugin framework (master context §4.8).
 
 | Project | TFM | Responsibility | Contents today |
 |---|---|---|---|
-| `Corefinity.Domain` | `net10.0` | Engineering information model and invariants. Framework-free. | `DomainException` only. Entities arrive in M1. |
+| `Corefinity.Domain` | `net10.0` | Engineering information model and invariants. Framework-free. | Projects, documents/revisions, source references, engineering entities (see DATA_MODEL.md). |
 | `Corefinity.Contracts` | `net10.0` | Stable, versioned integration contracts shared with the Revit add-in and file packages. Framework-free. | `ContractHeader`, `ContractSchemaVersion`, `ContractHeaderValidator`, `ContractJson` (strict serializer settings). |
 | `Corefinity.AI.Contracts` | `net10.0` | AI request/response contracts and their validation. | Empty (M4). |
 | `Corefinity.Application` | `net10.0` | Use cases and the abstractions infrastructure must implement. | `ILocalDataLocation`, `IApplicationEnvironmentService`, `AddCorefinityApplication()`. |
 | `Corefinity.OperationEngine` | `net10.0` | Operation planning, preconditions, approval rules, reconciliation. No Autodesk API. | Empty (M7). |
 | `Corefinity.DocumentProcessing` | `net10.0` | One adapter per input format, returning extraction results with provenance. | Empty (M3). |
-| `Corefinity.Infrastructure` | `net10.0` | Persistence, file storage, configuration binding and other external concerns. | `LocalStorageOptions` (+ validator), `LocalDataLocation`, `AddCorefinityInfrastructure()`. |
+| `Corefinity.Infrastructure` | `net10.0` | Persistence, file storage, configuration binding and other external concerns. | EF Core/SQLite `CorefinityDbContext` + migrations, `LocalDataLocation`, `AddCorefinityInfrastructure()`. |
 | `Corefinity.Desktop` | `net10.0-windows` | WPF/MVVM presentation and **composition root**. | Generic host, global exception logging, shell window + view model. |
 | `Corefinity.Revit.Addin` | `net10.0-windows` (configurable) | Revit integration boundary. | Project file only (M6). Built via `Corefinity.Revit.sln`. |
 
