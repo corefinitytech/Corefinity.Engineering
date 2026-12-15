@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <!-- net8.0 lets the Revit add-in reference Contracts while it targets Revit 2026.0 (.NET 8). -->
+    <TargetFrameworks>net10.0;net8.0</TargetFrameworks>
     <RootNamespace>Corefinity.Contracts</RootNamespace>
   </PropertyGroup>
 </Project>

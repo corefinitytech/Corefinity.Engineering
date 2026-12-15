@@ -13,6 +13,15 @@ on .NET 10 ([Autodesk help](https://help.autodesk.com/cloudhelp/2027/ENU/Revit-W
 `Revit.exe`'s `*.runtimeconfig.json` or Autodesk's release notes for that update). If it is .NET 8, the add-in and
 `Corefinity.Contracts` must target `net8.0` instead: that would be a recorded decision, not a silent change.
 
+### Interim: Revit 2026.0 (2026-12-15)
+
+The development PC currently has Revit 2026.0 (26.0.4.409), whose `RevitAPI.runtimeconfig.json` declares `net8.0`.
+Until 2026.5.1 is installed, the add-in builds as `net8.0-windows` through a machine-local `Revit.local.props`
+(`RevitTargetFramework=net8.0-windows`). To support that, `Corefinity.Contracts` multi-targets `net10.0;net8.0`.
+The `net8.0` build omits `RespectNullableAnnotations` and `RespectRequiredConstructorParameters`, which .NET 8 lacks,
+so strict contract validation remains the job of the `net10.0` desktop app. After the 2026.5.1 update, re-check the
+runtimeconfig `tfm`; if it is `net10.0`, switch `RevitTargetFramework` back and drop `net8.0` from Contracts.
+
 ## Building
 
 ```powershell

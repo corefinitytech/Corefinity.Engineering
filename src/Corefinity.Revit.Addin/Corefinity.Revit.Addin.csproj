@@ -21,6 +21,9 @@
 
     <TargetFramework>$(RevitTargetFramework)</TargetFramework>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <!-- RevitAPIUI references WPF and WinForms assemblies; referencing the desktop frameworks avoids MSB3277 conflicts. -->
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
     <PlatformTarget>x64</PlatformTarget>
     <RootNamespace>Corefinity.Revit.Addin</RootNamespace>
     <!-- Revit loads add-ins into its own process; dependencies are resolved from the add-in folder. -->
