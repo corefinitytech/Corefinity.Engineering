@@ -29,7 +29,9 @@ public class ApplicationEnvironmentServiceTests
             .AddSingleton<ILocalDataLocation, StubDataLocation>()
             .AddSingleton(typeof(ILogger<>), typeof(NullLogger<>))
             .AddCorefinityApplication();
-        using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
+        // Not ValidateOnBuild: use cases need infrastructure (repositories), which this test deliberately omits.
+        // Full composition is validated in Corefinity.Infrastructure.Tests.
+        using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
 
         var info = provider.GetRequiredService<IApplicationEnvironmentService>().GetEnvironmentInfo();
 

@@ -45,15 +45,18 @@ library (e.g. NetArchTest) is used. Project-level rules don't need one, and name
 `Microsoft.Extensions.Hosting` 10.0.16 (MIT, Microsoft, ships with .NET 10) provides configuration, logging and DI
 in one supported model. It is referenced by Desktop only. Libraries reference only abstractions.
 
-## D-008 MVVM toolkit — Open (decide in M2)
-M0 uses a 25-line in-house `ObservableObject`. Candidate: `CommunityToolkit.Mvvm` 8.4.2 (MIT, .NET Foundation,
-actively maintained, source generators for properties/commands). Decide when the first commands and navigation are
-built in M2. Not adding it now avoids a dependency with no consumer yet.
+## D-008 MVVM toolkit — Proposed (M2)
+`CommunityToolkit.Mvvm` 8.4.2 (MIT, Microsoft/.NET Foundation, actively maintained, no runtime dependencies). Used for
+`ObservableObject`, `[ObservableProperty]` and `[RelayCommand]` (async commands with can-execute). Referenced by
+Desktop only. The M0 in-house `ObservableObject` was removed. Navigation is view-model-first with `DataTemplate`s;
+no navigation framework.
 
-## D-009 Log sinks — Open (decide before any user testing, latest M2)
-M0 registers Debug and EventSource providers only. A desktop product needs persistent, rolling log files under
-`LocalDataLocation.LogsPath`. Options: Serilog (`Serilog.Extensions.Logging` + `Serilog.Sinks.File`, Apache-2.0)
-or a small in-house file provider. Either way, code logs only via Microsoft.Extensions.Logging.
+## D-009 Log sinks — Proposed (M2)
+Serilog as a file sink only: `Serilog.Extensions.Logging` 10.0.0 + `Serilog.Sinks.File` 7.0.0 (Apache-2.0, widely
+used, maintained). An in-house rolling file writer was rejected: rolling, retention, size limits and concurrent
+writes are easy to get subtly wrong. Code still logs only through Microsoft.Extensions.Logging. The provider is
+registered directly (not `AddSerilog`, which adds a Trace-level filter) so the `Logging` configuration section
+controls file output. Wired in `Infrastructure/Logging`.
 
 ## D-010 Test stack — Accepted
 xUnit v3 (`xunit.v3` 4.0.4, Apache-2.0) on Microsoft.Testing.Platform, selected in `global.json` (`test.runner`).
@@ -92,11 +95,13 @@ The add-in still never references `Corefinity.Desktop`, and it has no custom win
 ## D-016 Local data location — Proposed
 Default `%LOCALAPPDATA%\Corefinity\Engineering` with `Projects` and `Logs` subfolders. Override with
 `Corefinity:Storage:RootPath` (absolute, env vars expanded). Relative or blank paths fail startup validation.
-Project workspace layout inside it is M1/M2 work.
+Workspace layout (M2): `corefinity.db`, `Projects\{projectId}\documents\{documentId}\r{NNN}\{file}`, `Logs`. See SECURITY.md.
 
-## D-017 UI-thread exception policy — Proposed
+## D-017 UI-thread exception policy — Proposed (revisited M2)
 Unhandled dispatcher exceptions are logged, shown to the user and marked handled, so the shell keeps running.
-Revisit once persistence exists: a fault mid-write may need to close the affected project or the application.
+Revisited with persistence: each user action runs in its own DI scope and unit of work (`UseCaseRunner`), and a
+fault discards that scope's uncommitted changes; file imports delete their copy if the commit fails. Expected
+failures (`DomainException`, `NotFoundException`, `InputFileException`) are shown inline on the page instead.
 
 ## D-018 Identifiers: strongly typed GUID v7, generated in the domain — Proposed (M1)
 Each aggregate/entity has its own `readonly record struct` id wrapping a `Guid` (`ProjectId`, `DocumentId`, …).
@@ -130,6 +135,14 @@ Revision = one imported file, numbered sequentially per document. Content identi
 Re-importing identical content is rejected with the existing revision number (not silently ignored, not duplicated).
 Revisions and source references are permanent and their file facts immutable; enforced in the domain and again at
 `SaveChanges`. A source label (e.g. "C02") is kept as free text and never used for ordering.
+
+## D-022 Audit events from M2; use-case and repository shape — Proposed (M2)
+§8 lists AuditEvent; §13 requires audit history for important operations. Introduced in M2 (rather than M5) so that
+project and document history is complete from the first import. Append-only, enforced at `SaveChanges`.
+Application layer: one service per area (`IProjectService`, `IDocumentService`), scoped, returning immutable
+summary records (never tracked entities) to the UI. Repositories only for aggregates use cases load
+(`IProjectRepository`, `IDocumentRepository`, `IAuditLog`) plus `IUnitOfWork`. No generic repository, no mediator
+library: neither earns its complexity at this size.
 
 ---
 

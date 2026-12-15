@@ -39,9 +39,22 @@ Delivered:
 
 Verified on Windows (.NET SDK 10.0.302): Release build 0 warnings; 127/127 tests; `dotnet format` clean.
 
-## Milestone 2 — Desktop project management
-WPF shell, navigation, project create/select, document registration; MVVM toolkit (D-008) and file logging (D-009)
-decisions; `SECURITY.md`.
+## Milestone 2 — Desktop project management ✅ (2026-12-15)
+
+Delivered:
+- Application: `IProjectService` (create, list, update, archive, reactivate, history), `IDocumentService`
+  (register document, import revision, list), repository/unit-of-work/file-store/current-user abstractions,
+  `DocumentFormats` (extension mapping + content signature check), application error types.
+- Domain: `AuditEvent` (append-only). Migration `AddAuditEvents`.
+- Infrastructure: repositories, `LocalDocumentFileStore` (hash-verified, read-only, never-overwrite storage),
+  `WindowsCurrentUser`, Serilog rolling file logs, storage size limit option.
+- Desktop: WPF shell with navigation (Projects, Documents), open-project context, project create/open/archive,
+  project history, document registration and revision import with revision list and hashes. CommunityToolkit.Mvvm.
+- Tests: application workflows against the real composition (temp data root, real SQLite file, fake clock).
+- Docs: `SECURITY.md`; decisions D-008, D-009, D-016, D-017, D-022.
+
+Verified: Release build 0 warnings; all tests pass; `dotnet format` clean; the desktop app starts, applies
+migrations and writes filtered file logs. Not verified by automation: clicking through the WPF screens.
 
 ## Milestones 3–8
 Document ingestion (CSV/XLSX, DOCX), AI contracts and engineering data, conflicts and review, Revit integration,

@@ -1,4 +1,6 @@
 using Corefinity.Application.Common.Diagnostics;
+using Corefinity.Application.Documents;
+using Corefinity.Application.Projects;
 
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -13,6 +15,10 @@ public static class ApplicationServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
 
         services.TryAddSingleton<IApplicationEnvironmentService, ApplicationEnvironmentService>();
+
+        // Use cases hold a unit of work: resolve them in a scope per user action.
+        services.TryAddScoped<IProjectService, ProjectService>();
+        services.TryAddScoped<IDocumentService, DocumentService>();
         return services;
     }
 }

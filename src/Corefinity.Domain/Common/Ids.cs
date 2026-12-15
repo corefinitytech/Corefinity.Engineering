@@ -67,3 +67,16 @@ public readonly record struct EngineeringEntityId : IStronglyTypedId<Engineering
 
     public override string ToString() => Value.ToString();
 }
+
+public readonly record struct AuditEventId : IStronglyTypedId<AuditEventId>
+{
+    public AuditEventId(Guid value) => Value = StronglyTypedId.Require(value, nameof(AuditEventId));
+
+    public Guid Value { get; }
+
+    public static AuditEventId New() => new(StronglyTypedId.NewValue());
+
+    public static AuditEventId From(Guid value) => new(value);
+
+    public override string ToString() => Value.ToString();
+}

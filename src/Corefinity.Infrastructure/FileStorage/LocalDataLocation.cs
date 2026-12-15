@@ -28,7 +28,7 @@ internal sealed class LocalDataLocation : ILocalDataLocation
         Directory.CreateDirectory(LogsPath);
     }
 
-    private static string ResolveRoot(string? configured)
+    internal static string ResolveRoot(string? configured)
     {
         if (configured is not null)
         {

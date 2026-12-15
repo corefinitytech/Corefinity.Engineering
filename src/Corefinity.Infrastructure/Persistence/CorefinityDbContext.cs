@@ -1,3 +1,4 @@
+using Corefinity.Domain.Audit;
 using Corefinity.Domain.Common;
 using Corefinity.Domain.Documents;
 using Corefinity.Domain.EngineeringEntities;
@@ -26,6 +27,8 @@ public sealed class CorefinityDbContext(DbContextOptions<CorefinityDbContext> op
     public DbSet<SourceReference> SourceReferences => Set<SourceReference>();
 
     public DbSet<EngineeringEntity> EngineeringEntities => Set<EngineeringEntity>();
+
+    public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
@@ -102,6 +105,8 @@ internal static class PersistenceGuards
                     break;
                 case SourceReference reference when entry.State is EntityState.Modified or EntityState.Deleted:
                     throw new InvalidOperationException($"Source reference {reference.Id} is immutable and cannot be changed or deleted.");
+                case AuditEvent auditEvent when entry.State is EntityState.Modified or EntityState.Deleted:
+                    throw new InvalidOperationException($"Audit event {auditEvent.Id} is append-only and cannot be changed or deleted.");
             }
         }
     }

@@ -9,6 +9,11 @@ internal sealed class LocalStorageOptionsValidator : IValidateOptions<LocalStora
     {
         ArgumentNullException.ThrowIfNull(options);
 
+        if (options.MaxImportSizeMegabytes is < 1 or > 4096)
+        {
+            return ValidateOptionsResult.Fail($"{LocalStorageOptions.SectionName}:MaxImportSizeMegabytes must be between 1 and 4096.");
+        }
+
         if (options.RootPath is null)
         {
             return ValidateOptionsResult.Success;

@@ -1,6 +1,6 @@
 # Architecture
 
-*Reflects the code as of Milestone 1. Intended future structure is marked as such.*
+*Reflects the code as of Milestone 2. Intended future structure is marked as such.*
 
 ## Style
 
@@ -76,12 +76,15 @@ Changing a rule is an architectural decision: update this file and [DECISIONS.md
 `Corefinity.Desktop/App.xaml.cs` builds a `Microsoft.Extensions.Hosting` generic host:
 
 1. Configuration: `appsettings.json`, optional git-ignored `appsettings.Local.json`, environment variables, command line.
-2. Logging: providers cleared, then Debug and EventSource added. There is no file sink yet (D-009).
+2. Logging: providers cleared, then Debug, EventSource and the rolling file provider (D-009).
 3. Services: `AddCorefinityApplication()` then `AddCorefinityInfrastructure(configuration)`; view models and windows are
    registered in the host and resolved from DI (no `StartupUri`).
 4. `StartAsync` triggers `ValidateOnStart` options validation. Invalid configuration (e.g. a relative storage root)
    stops startup with a logged critical error and a message box, rather than running with ambiguous storage.
-5. Local data directories are created, then the shell window is shown.
+5. Local data directories are created, pending migrations are applied, then the shell is shown on the Projects page.
+
+Each user action runs through `UseCaseRunner`: a new DI scope, so a fresh `DbContext` and unit of work per action.
+Page view models are singletons that reload their data on every visit.
 
 Unhandled UI-thread exceptions are logged and shown to the user. Domain and unobserved-task exceptions are logged.
 

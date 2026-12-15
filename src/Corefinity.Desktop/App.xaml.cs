@@ -3,9 +3,12 @@ using System.Windows.Threading;
 
 using Corefinity.Application;
 using Corefinity.Application.Common.Abstractions;
+using Corefinity.Desktop.Services;
 using Corefinity.Desktop.ViewModels;
+using Corefinity.Desktop.ViewModels.Pages;
 using Corefinity.Desktop.Views;
 using Corefinity.Infrastructure.DependencyInjection;
+using Corefinity.Infrastructure.Logging;
 
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -39,10 +42,12 @@ public partial class App
             await _host.StartAsync().ConfigureAwait(true);
 
             _host.Services.GetRequiredService<ILocalDataLocation>().EnsureCreated();
+            await _host.Services.GetRequiredService<IDatabaseInitializer>().InitializeAsync(CancellationToken.None).ConfigureAwait(true);
 
             var window = _host.Services.GetRequiredService<MainWindow>();
             MainWindow = window;
             window.Show();
+            await _host.Services.GetRequiredService<MainWindowViewModel>().StartAsync().ConfigureAwait(true);
         }
 #pragma warning disable CA1031 // Startup must report any failure to the user instead of terminating silently.
         catch (Exception ex)
@@ -88,10 +93,20 @@ public partial class App
         builder.Logging.ClearProviders();
         builder.Logging.AddDebug();
         builder.Logging.AddEventSourceLogger();
+        builder.Logging.AddCorefinityFileLogging(builder.Configuration);
 
         builder.Services
             .AddCorefinityApplication()
             .AddCorefinityInfrastructure(builder.Configuration);
+
+        builder.Services.AddSingleton<UseCaseRunner>();
+        builder.Services.AddSingleton<ProjectContext>();
+        builder.Services.AddSingleton<INavigator, Navigator>();
+        builder.Services.AddSingleton<IDialogService, DialogService>();
+
+        // Pages are singletons: their state survives navigation; data is reloaded on each visit.
+        builder.Services.AddSingleton<ProjectsViewModel>();
+        builder.Services.AddSingleton<DocumentsViewModel>();
 
         builder.Services.AddSingleton<MainWindowViewModel>();
         builder.Services.AddSingleton<MainWindow>();
@@ -112,8 +127,8 @@ public partial class App
             MessageBoxButton.OK,
             MessageBoxImage.Error);
 
-        // The exception is surfaced, not swallowed: the user is told, and the app keeps running only
-        // because UI-thread faults in the shell do not corrupt project data. Revisit once persistence exists.
+        // The exception is surfaced, not swallowed: the user is told, and the app keeps running. Every user action
+        // runs in its own unit of work, so a fault abandons that action's uncommitted changes and nothing else (D-017).
         e.Handled = true;
     }
 

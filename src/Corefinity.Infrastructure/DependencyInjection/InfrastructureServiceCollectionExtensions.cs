@@ -1,6 +1,8 @@
 using Corefinity.Application.Common.Abstractions;
 using Corefinity.Infrastructure.FileStorage;
+using Corefinity.Infrastructure.Identity;
 using Corefinity.Infrastructure.Persistence;
+using Corefinity.Infrastructure.Persistence.Repositories;
 
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -35,6 +37,13 @@ public static class InfrastructureServiceCollectionExtensions
             options.UseSqlite(connectionString);
         });
         services.TryAddSingleton<IDatabaseInitializer, DatabaseInitializer>();
+        services.TryAddScoped<IUnitOfWork, UnitOfWork>();
+        services.TryAddScoped<IProjectRepository, ProjectRepository>();
+        services.TryAddScoped<IDocumentRepository, DocumentRepository>();
+        services.TryAddScoped<IAuditLog, AuditLog>();
+
+        services.TryAddSingleton<IDocumentFileStore, LocalDocumentFileStore>();
+        services.TryAddSingleton<ICurrentUser, WindowsCurrentUser>();
 
         return services;
     }
