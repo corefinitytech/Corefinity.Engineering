@@ -1,0 +1,52 @@
+# Revit Integration
+
+*Status: boundary only. No Revit code exists and nothing has been tested inside Revit.*
+
+## Target
+
+Master context: Revit **2026.5.1 or later**, **.NET 10**.
+
+Revit 2026 originally shipped on .NET 8. Autodesk released a preview of Revit 2026 on .NET 10 in April 2026
+([APS blog](https://aps.autodesk.com/blog/call-preview-testing-revit-20262025-migration-net-10)), and Revit 2027 runs
+on .NET 10 ([Autodesk help](https://help.autodesk.com/cloudhelp/2027/ENU/Revit-WhatsNew/files/GUID-8D7A4715-EAF8-4BD1-BE78-061F900D0BCE.htm)).
+**Before Milestone 6, confirm the runtime of the authorised 2026.5.1 installation** (for example, check
+`Revit.exe`'s `*.runtimeconfig.json` or Autodesk's release notes for that update). If it is .NET 8, the add-in and
+`Corefinity.Contracts` must target `net8.0` instead: that would be a recorded decision, not a silent change.
+
+## Building
+
+```powershell
+# one-off
+dotnet build Corefinity.Revit.sln -p:RevitApiPath="C:\Program Files\Autodesk\Revit 2026"
+
+# or per machine: copy src/Corefinity.Revit.Addin/Revit.local.props.example to Revit.local.props (git-ignored)
+dotnet build Corefinity.Revit.sln
+```
+
+| Property | Default | Notes |
+|---|---|---|
+| `RevitVersion` | `2026` | Used to derive the default path. |
+| `RevitApiPath` | `$(ProgramW6432)\Autodesk\Revit $(RevitVersion)` | Folder containing `RevitAPI.dll` and `RevitAPIUI.dll`. |
+| `RevitTargetFramework` | `net10.0-windows` | Change only after verifying the installed Revit runtime. |
+
+Guarantees:
+
+- Autodesk assemblies are referenced with `Private=false`: they are never copied to output, packaged or committed
+  (`.gitignore` also excludes `RevitAPI*.dll`).
+- If the assemblies are missing, the `CorefinityVerifyRevitApi` target fails with **CFREVIT001** before compilation.
+- No fake Autodesk types, stubs or shims exist anywhere. Unofficial NuGet redistributions of Revit API assemblies are
+  not used (DECISIONS.md D-004).
+- `Corefinity.Engineering.sln` excludes the add-in, so the standalone solution never needs Revit.
+
+## Verified in Milestone 0
+
+Linux container, no Revit: `dotnet build Corefinity.Revit.sln` fails with CFREVIT001 as designed, after building
+`Corefinity.Contracts` successfully. The add-in has **not** been compiled against real Revit assemblies.
+
+## Rules for Milestone 6+
+
+From master context §11–12: supported entry points only; API calls on the Revit API thread; `ExternalEvent` for
+requests from modeless UI or the desktop; all changes inside checked transactions; preconditions revalidated before
+every operation; read-back after every change; model identity = project + model + document identity + element
+`UniqueId` (a `UniqueId` is only unique within its document). Communication starts as versioned JSON packages in the
+project workspace.

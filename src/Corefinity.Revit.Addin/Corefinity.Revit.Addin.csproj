@@ -1,0 +1,52 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Revit integration add-in. Deliberately NOT part of Corefinity.Engineering.sln, so the standalone
+    desktop solution never needs Autodesk assemblies. Build it through Corefinity.Revit.sln.
+
+    Autodesk assemblies are referenced from an authorised local Revit installation only. They are never
+    copied to output (Private=false), never committed and never substituted with stubs.
+
+    Configure the location in one of these ways (first match wins):
+      1. dotnet build -p:RevitApiPath="C:\Program Files\Autodesk\Revit 2026"
+      2. A git-ignored Revit.local.props next to this file (see Revit.local.props.example)
+      3. Default: $(ProgramW6432)\Autodesk\Revit $(RevitVersion)
+  -->
+  <Import Project="Revit.local.props" Condition="Exists('Revit.local.props')" />
+
+  <PropertyGroup>
+    <RevitVersion Condition="'$(RevitVersion)' == ''">2026</RevitVersion>
+    <!-- Spec baseline: Revit 2026.5.1+ on .NET 10. Override only after verifying the installed Revit runtime. -->
+    <RevitTargetFramework Condition="'$(RevitTargetFramework)' == ''">net10.0-windows</RevitTargetFramework>
+    <RevitApiPath Condition="'$(RevitApiPath)' == ''">$(ProgramW6432)\Autodesk\Revit $(RevitVersion)</RevitApiPath>
+
+    <TargetFramework>$(RevitTargetFramework)</TargetFramework>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <PlatformTarget>x64</PlatformTarget>
+    <RootNamespace>Corefinity.Revit.Addin</RootNamespace>
+    <!-- Revit loads add-ins into its own process; dependencies are resolved from the add-in folder. -->
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <!-- Revit API assemblies are not reference-safe across versions; fail if the reference cannot be resolved. -->
+    <MSBuildWarningsAsErrors>$(MSBuildWarningsAsErrors);MSB3245</MSBuildWarningsAsErrors>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Corefinity.Contracts\Corefinity.Contracts.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="RevitAPI">
+      <HintPath>$(RevitApiPath)\RevitAPI.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="RevitAPIUI">
+      <HintPath>$(RevitApiPath)\RevitAPIUI.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <Target Name="CorefinityVerifyRevitApi" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="!Exists('$(RevitApiPath)\RevitAPI.dll') Or !Exists('$(RevitApiPath)\RevitAPIUI.dll')"
+           Code="CFREVIT001"
+           Text="Revit API assemblies were not found in '$(RevitApiPath)'. The Revit add-in requires an authorised Revit $(RevitVersion) installation. Set RevitApiPath (see docs/REVIT_INTEGRATION.md). The standalone solution Corefinity.Engineering.sln does not need Revit." />
+  </Target>
+</Project>

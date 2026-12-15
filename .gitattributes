@@ -1,0 +1,14 @@
+# Normalise line endings in the repository; check out with the platform default.
+* text=auto
+
+# Binary formats that must never be diffed or normalised.
+*.dll binary
+*.exe binary
+*.png binary
+*.ico binary
+*.xlsx binary
+*.docx binary
+*.pdf binary
+*.dwg binary
+*.rvt binary
+*.rfa binary

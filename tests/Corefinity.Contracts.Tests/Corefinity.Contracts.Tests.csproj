@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Corefinity.Contracts\Corefinity.Contracts.csproj" />
+  </ItemGroup>
+</Project>

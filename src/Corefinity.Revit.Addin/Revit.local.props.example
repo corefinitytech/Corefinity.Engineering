@@ -1,0 +1,9 @@
+<Project>
+  <!-- Copy to Revit.local.props (git-ignored) and adjust for this machine. -->
+  <PropertyGroup>
+    <RevitVersion>2026</RevitVersion>
+    <RevitApiPath>C:\Program Files\Autodesk\Revit 2026</RevitApiPath>
+    <!-- Only change after confirming the runtime of the installed Revit build. -->
+    <RevitTargetFramework>net10.0-windows</RevitTargetFramework>
+  </PropertyGroup>
+</Project>
