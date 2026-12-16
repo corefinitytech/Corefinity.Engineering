@@ -43,6 +43,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     [
         new("Projects", typeof(ProjectsViewModel), false),
         new("Documents", typeof(DocumentsViewModel), true),
+        new("Engineering Data", typeof(EngineeringDataViewModel), true),
     ];
 
     [ObservableProperty]

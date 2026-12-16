@@ -79,6 +79,26 @@ Limitations: PDF, scanned documents and drawings are stored but not interpreted.
 cached value only (a formula never calculated by Excel yields a warning, not a value). Merged cells are reported,
 not expanded. Extraction finds *where text is*; deciding what it *means* (tags, attributes) is M4.
 
-## Milestones 4–8
+## Milestone 4 — AI contracts and engineering data ✅ (2026-12-16)
+
+Delivered:
+- Contracts (`Corefinity.AI.Contracts`): `corefinity.extraction-request` 1.0 and `corefinity.observation-package`
+  1.0, with JSON Schemas (draft 2020-12) in `schemas/`, embedded into the assembly. See `docs/JSON_CONTRACTS.md`.
+- Schema validation: `LateApexEarlySpeed.Json.Schema` 5.0.1 (BSD-3-Clause) behind `IJsonSchemaValidator` (D-011).
+- Domain: `ContractImport`, `Observation`, `Interpretation` (D-024); `SourceReference.LocationKey`.
+  Migration `AddObservationsAndInterpretations` (backfills location keys of earlier extractions).
+- Application: `IObservationPackageService` — export a request for the latest extracted revisions; import a package
+  through schema → strict deserialization → header → project/document/location/domain checks; all-or-nothing;
+  every import recorded and audited; identical claims merged into one interpretation; list interpretations with
+  their sources and producers.
+- Desktop: "Engineering Data" page (export request, import package, interpretations with sources, import history).
+- Tests: observation/interpretation rules, location keys, migration backfill, export/import workflows (valid,
+  duplicate, wrong project, schema violation, malformed JSON, unknown document/location, invalid tag).
+
+Limitations: one contract family pair; no automatic AI call (by design, §9). Interpretations are listed but not yet
+reviewable (M5). Attribute keys are whatever the producer chose; there is no per-customer attribute catalogue yet,
+so "airflow" and "supply-airflow" are different keys until one exists.
+
+## Milestones 5–8
 AI contracts and engineering data, conflicts and review, Revit integration,
 operations, demonstration and hardening. See master context §16.

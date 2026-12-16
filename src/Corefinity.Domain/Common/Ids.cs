@@ -80,3 +80,42 @@ public readonly record struct AuditEventId : IStronglyTypedId<AuditEventId>
 
     public override string ToString() => Value.ToString();
 }
+
+public readonly record struct ContractImportId : IStronglyTypedId<ContractImportId>
+{
+    public ContractImportId(Guid value) => Value = StronglyTypedId.Require(value, nameof(ContractImportId));
+
+    public Guid Value { get; }
+
+    public static ContractImportId New() => new(StronglyTypedId.NewValue());
+
+    public static ContractImportId From(Guid value) => new(value);
+
+    public override string ToString() => Value.ToString();
+}
+
+public readonly record struct ObservationId : IStronglyTypedId<ObservationId>
+{
+    public ObservationId(Guid value) => Value = StronglyTypedId.Require(value, nameof(ObservationId));
+
+    public Guid Value { get; }
+
+    public static ObservationId New() => new(StronglyTypedId.NewValue());
+
+    public static ObservationId From(Guid value) => new(value);
+
+    public override string ToString() => Value.ToString();
+}
+
+public readonly record struct InterpretationId : IStronglyTypedId<InterpretationId>
+{
+    public InterpretationId(Guid value) => Value = StronglyTypedId.Require(value, nameof(InterpretationId));
+
+    public Guid Value { get; }
+
+    public static InterpretationId New() => new(StronglyTypedId.NewValue());
+
+    public static InterpretationId From(Guid value) => new(value);
+
+    public override string ToString() => Value.ToString();
+}

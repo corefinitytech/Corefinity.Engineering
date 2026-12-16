@@ -6,6 +6,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Corefinity.Domain\Corefinity.Domain.csproj" />
     <ProjectReference Include="..\Corefinity.Contracts\Corefinity.Contracts.csproj" />
+    <ProjectReference Include="..\Corefinity.AI.Contracts\Corefinity.AI.Contracts.csproj" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
   </ItemGroup>

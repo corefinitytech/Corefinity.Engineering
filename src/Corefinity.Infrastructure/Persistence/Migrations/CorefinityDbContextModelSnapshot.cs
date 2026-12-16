@@ -193,6 +193,184 @@ namespace Corefinity.Infrastructure.Persistence.Migrations
                     b.ToTable("EngineeringEntities", (string)null);
                 });
 
+            modelBuilder.Entity("Corefinity.Domain.Observations.ContractImport", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ContentHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ContractType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("ImportedAtUtc")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ImportedBy")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("ItemCount")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("PackageId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ProducerKind")
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ProducerName")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SchemaVersion")
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProjectId", "ImportedAtUtc");
+
+                    b.HasIndex("ProjectId", "PackageId")
+                        .IsUnique()
+                        .HasFilter("\"Status\" = 'Accepted'");
+
+                    b.ToTable("ContractImports", (string)null);
+                });
+
+            modelBuilder.Entity("Corefinity.Domain.Observations.Interpretation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("AttributeKey")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("CreatedAtUtc")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("EntityTag")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("NormalizedTag")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ProducerKind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ReviewComment")
+                        .HasMaxLength(2000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long?>("ReviewedAtUtc")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ReviewedBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProjectId", "NormalizedTag", "AttributeKey");
+
+                    b.ToTable("Interpretations", (string)null);
+                });
+
+            modelBuilder.Entity("Corefinity.Domain.Observations.Observation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("AttributeKey")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal?>("Confidence")
+                        .HasPrecision(5, 4)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ContractImportId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("EntityCategory")
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("EntityTag")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("EntityTypeName")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("NormalizedTag")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("ObservedAtUtc")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ContractImportId");
+
+                    b.HasIndex("ProjectId", "NormalizedTag", "AttributeKey");
+
+                    b.ToTable("Observations", (string)null);
+                });
+
             modelBuilder.Entity("Corefinity.Domain.Projects.Project", b =>
                 {
                     b.Property<Guid>("Id")
@@ -253,14 +431,20 @@ namespace Corefinity.Infrastructure.Persistence.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("LocationKey")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
                     b.Property<Guid>("ProjectId")
                         .HasColumnType("TEXT");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("DocumentRevisionId");
-
                     b.HasIndex("ProjectId");
+
+                    b.HasIndex("DocumentRevisionId", "LocationKey")
+                        .IsUnique();
 
                     b.ToTable("SourceReferences", (string)null);
 
@@ -446,6 +630,173 @@ namespace Corefinity.Infrastructure.Persistence.Migrations
                         });
 
                     b.Navigation("Attributes");
+                });
+
+            modelBuilder.Entity("Corefinity.Domain.Observations.ContractImport", b =>
+                {
+                    b.HasOne("Corefinity.Domain.Projects.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Corefinity.Domain.Observations.Interpretation", b =>
+                {
+                    b.HasOne("Corefinity.Domain.Projects.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.OwnsOne("Corefinity.Domain.EngineeringEntities.AttributeValue", "ProposedValue", b1 =>
+                        {
+                            b1.Property<Guid>("InterpretationId")
+                                .HasColumnType("TEXT");
+
+                            b1.Property<bool?>("Boolean")
+                                .HasColumnType("INTEGER")
+                                .HasColumnName("BooleanValue");
+
+                            b1.Property<string>("Kind")
+                                .IsRequired()
+                                .HasMaxLength(32)
+                                .HasColumnType("TEXT")
+                                .HasColumnName("ValueKind");
+
+                            b1.Property<decimal?>("Number")
+                                .HasPrecision(28, 10)
+                                .HasColumnType("TEXT")
+                                .HasColumnName("NumberValue");
+
+                            b1.Property<string>("Text")
+                                .HasMaxLength(1000)
+                                .HasColumnType("TEXT")
+                                .HasColumnName("TextValue");
+
+                            b1.Property<string>("Unit")
+                                .HasMaxLength(32)
+                                .HasColumnType("TEXT")
+                                .HasColumnName("Unit");
+
+                            b1.HasKey("InterpretationId");
+
+                            b1.ToTable("Interpretations");
+
+                            b1.WithOwner()
+                                .HasForeignKey("InterpretationId");
+                        });
+
+                    b.OwnsMany("Corefinity.Domain.Observations.InterpretationSupport", "Support", b1 =>
+                        {
+                            b1.Property<Guid>("InterpretationId")
+                                .HasColumnType("TEXT");
+
+                            b1.Property<Guid>("ObservationId")
+                                .HasColumnType("TEXT");
+
+                            b1.HasKey("InterpretationId", "ObservationId");
+
+                            b1.HasIndex("ObservationId");
+
+                            b1.ToTable("InterpretationObservations", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("InterpretationId");
+
+                            b1.HasOne("Corefinity.Domain.Observations.Observation", null)
+                                .WithMany()
+                                .HasForeignKey("ObservationId")
+                                .OnDelete(DeleteBehavior.Restrict)
+                                .IsRequired();
+                        });
+
+                    b.Navigation("ProposedValue")
+                        .IsRequired();
+
+                    b.Navigation("Support");
+                });
+
+            modelBuilder.Entity("Corefinity.Domain.Observations.Observation", b =>
+                {
+                    b.HasOne("Corefinity.Domain.Observations.ContractImport", null)
+                        .WithMany()
+                        .HasForeignKey("ContractImportId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Corefinity.Domain.Projects.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.OwnsOne("Corefinity.Domain.EngineeringEntities.AttributeValue", "Value", b1 =>
+                        {
+                            b1.Property<Guid>("ObservationId")
+                                .HasColumnType("TEXT");
+
+                            b1.Property<bool?>("Boolean")
+                                .HasColumnType("INTEGER")
+                                .HasColumnName("BooleanValue");
+
+                            b1.Property<string>("Kind")
+                                .IsRequired()
+                                .HasMaxLength(32)
+                                .HasColumnType("TEXT")
+                                .HasColumnName("ValueKind");
+
+                            b1.Property<decimal?>("Number")
+                                .HasPrecision(28, 10)
+                                .HasColumnType("TEXT")
+                                .HasColumnName("NumberValue");
+
+                            b1.Property<string>("Text")
+                                .HasMaxLength(1000)
+                                .HasColumnType("TEXT")
+                                .HasColumnName("TextValue");
+
+                            b1.Property<string>("Unit")
+                                .HasMaxLength(32)
+                                .HasColumnType("TEXT")
+                                .HasColumnName("Unit");
+
+                            b1.HasKey("ObservationId");
+
+                            b1.ToTable("Observations");
+
+                            b1.WithOwner()
+                                .HasForeignKey("ObservationId");
+                        });
+
+                    b.OwnsMany("Corefinity.Domain.Observations.ObservationSource", "Sources", b1 =>
+                        {
+                            b1.Property<Guid>("ObservationId")
+                                .HasColumnType("TEXT");
+
+                            b1.Property<Guid>("SourceReferenceId")
+                                .HasColumnType("TEXT");
+
+                            b1.HasKey("ObservationId", "SourceReferenceId");
+
+                            b1.HasIndex("SourceReferenceId");
+
+                            b1.ToTable("ObservationSources", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("ObservationId");
+
+                            b1.HasOne("Corefinity.Domain.Sources.SourceReference", null)
+                                .WithMany()
+                                .HasForeignKey("SourceReferenceId")
+                                .OnDelete(DeleteBehavior.Restrict)
+                                .IsRequired();
+                        });
+
+                    b.Navigation("Sources");
+
+                    b.Navigation("Value")
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Corefinity.Domain.Sources.SourceReference", b =>

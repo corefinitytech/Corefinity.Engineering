@@ -55,6 +55,10 @@ so locations stay strongly typed:
 | `document-paragraph` | `ParagraphNumber`, `HeadingPath`, `IsHeading` |
 | `document-table-cell` | `TableNumber`, `RowNumber`, `ColumnNumber`, `ColumnHeader`, `HeadingPath` |
 
+Every reference also has a `LocationKey`, unique within its revision and derived from the location:
+`Equipment!D2` (sheet cell), `D2` (CSV cell), `P12` (paragraph), `T1.R2C3` (table 1, row 2, column 3).
+Contract packages cite locations with it (D-024).
+
 Stored table-per-hierarchy in `SourceReferences`. A new format (PDF page, DXF entity) adds a subclass, a
 discriminator value and a migration. References are immutable and cannot be deleted.
 
@@ -73,6 +77,19 @@ Attributes are rows in `EntityAttributes`, keyed by (`EngineeringEntityId`, `Key
 | `BooleanValue` | Boolean |
 
 Numbers compare exactly and **without unit conversion**: `5000 L/s` ≠ `18000 m3/h` until an engineer decides.
+
+### ContractImport, Observation, Interpretation (M4, D-024)
+- `ContractImport`: one row per package file the user imported, accepted or rejected: contract type, schema
+  version, package id, file name, SHA-256, who/when, producer, item count, and the summary or the rejection reasons.
+  Immutable. An accepted package id is unique per project (filtered unique index).
+- `Observation`: tag (+ normalized), attribute key, typed value (same columns as entity attributes), optional
+  category/type/confidence/note, and the cited source references (`ObservationSources`, FK to `SourceReferences`).
+  Immutable.
+- `Interpretation`: tag, attribute key, proposed typed value, producer kind, status
+  (`Proposed`/`Accepted`/`Rejected`/`Superseded`), reviewer, review time and comment; supporting observations in
+  `InterpretationObservations`. Identical claims within one package share one interpretation.
+
+Nothing in an imported package creates or changes an `EngineeringEntity`.
 
 ## Persistence mapping
 

@@ -1,3 +1,5 @@
+using System.Globalization;
+
 using Corefinity.Domain.Common;
 
 namespace Corefinity.Domain.Sources;
@@ -18,7 +20,7 @@ public sealed class DocumentTableCellReference : SourceReference
         int columnNumber,
         string? columnHeader,
         string? headingPath)
-        : base(id, projectId, documentRevisionId, extractedText)
+        : base(id, projectId, documentRevisionId, extractedText, KeyFor(tableNumber, rowNumber, columnNumber))
     {
         TableNumber = tableNumber;
         RowNumber = rowNumber;
@@ -59,6 +61,10 @@ public sealed class DocumentTableCellReference : SourceReference
             Guard.Positive(columnNumber, "Column number"),
             Guard.OptionalText(columnHeader, "Column header", ColumnHeaderMaxLength),
             Guard.OptionalText(headingPath, "Heading path", HeadingPathMaxLength));
+
+    /// <summary>The <see cref="SourceReference.LocationKey"/> of a table cell: <c>T1.R2C3</c>.</summary>
+    public static string KeyFor(int tableNumber, int rowNumber, int columnNumber) =>
+        string.Create(CultureInfo.InvariantCulture, $"T{tableNumber}.R{rowNumber}C{columnNumber}");
 
     public override string Describe() =>
         $"Table {TableNumber}, row {RowNumber}, column {ColumnNumber}" + (HeadingPath is null ? string.Empty : $" ({HeadingPath})");

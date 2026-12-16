@@ -1,0 +1,125 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:corefinity:schema:observation-package:1.0",
+  "title": "Corefinity observation package 1.0",
+  "description": "Values an AI model, rule or person read from extracted project documents. Every observation cites the exact source locations it was read from. Importing a package never changes confirmed engineering data: each value becomes a proposed interpretation for engineer review.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["header", "producer", "documents", "observations"],
+  "properties": {
+    "header": { "$ref": "#/$defs/header" },
+    "requestId": {
+      "description": "packageId of the extraction request this package answers, when there was one.",
+      "type": ["string", "null"],
+      "format": "uuid"
+    },
+    "producer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "name"],
+      "properties": {
+        "kind": { "enum": ["ai", "rule", "manual"] },
+        "name": { "type": "string", "minLength": 1, "maxLength": 200, "description": "For example the AI model or rule set name." },
+        "version": { "type": ["string", "null"], "maxLength": 100 }
+      }
+    },
+    "documents": {
+      "description": "The document revisions cited, by alias. contentSha256 must match a revision already imported into the project.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 100,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["alias", "contentSha256"],
+        "properties": {
+          "alias": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,15}$" },
+          "contentSha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+        }
+      }
+    },
+    "observations": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 10000,
+      "items": { "$ref": "#/$defs/observation" }
+    }
+  },
+  "$defs": {
+    "header": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contractType", "schemaVersion", "packageId", "projectId", "createdAtUtc"],
+      "properties": {
+        "contractType": { "const": "corefinity.observation-package" },
+        "schemaVersion": { "type": "string", "pattern": "^1\\.0$" },
+        "packageId": { "type": "string", "format": "uuid" },
+        "projectId": { "type": "string", "format": "uuid" },
+        "createdAtUtc": { "type": "string", "format": "date-time", "pattern": "(Z|[+-]00:00)$" }
+      }
+    },
+    "observation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["entityTag", "attributeKey", "value", "sources"],
+      "properties": {
+        "entityTag": { "type": "string", "minLength": 1, "maxLength": 64, "description": "The item's tag as written in the source, for example AHU-01." },
+        "entityCategory": { "type": ["string", "null"], "maxLength": 100 },
+        "entityType": { "type": ["string", "null"], "maxLength": 200 },
+        "attributeKey": { "type": "string", "pattern": "^[a-z][a-z0-9._-]*$", "maxLength": 100 },
+        "value": { "$ref": "#/$defs/value" },
+        "sources": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["document", "location"],
+            "properties": {
+              "document": { "type": "string", "description": "A documents[].alias." },
+              "location": { "type": "string", "minLength": 1, "maxLength": 64, "description": "A location key exactly as given in the extraction request, for example Equipment!D2, P12 or T1.R2C3." }
+            }
+          }
+        },
+        "confidence": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+        "note": { "type": ["string", "null"], "maxLength": 1000 }
+      }
+    },
+    "value": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind"],
+      "properties": {
+        "kind": { "enum": ["text", "number", "boolean"] },
+        "text": { "type": ["string", "null"], "maxLength": 1000 },
+        "number": { "type": ["number", "null"] },
+        "unit": { "type": ["string", "null"], "maxLength": 32 },
+        "boolean": { "type": ["boolean", "null"] }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "kind": { "const": "text" } } },
+          "then": {
+            "required": ["text"],
+            "properties": { "text": { "type": "string", "minLength": 1 }, "number": { "type": "null" }, "unit": { "type": "null" }, "boolean": { "type": "null" } }
+          }
+        },
+        {
+          "if": { "properties": { "kind": { "const": "number" } } },
+          "then": {
+            "required": ["number"],
+            "properties": { "number": { "type": "number" }, "text": { "type": "null" }, "boolean": { "type": "null" } }
+          }
+        },
+        {
+          "if": { "properties": { "kind": { "const": "boolean" } } },
+          "then": {
+            "required": ["boolean"],
+            "properties": { "boolean": { "type": "boolean" }, "text": { "type": "null" }, "number": { "type": "null" }, "unit": { "type": "null" } }
+          }
+        }
+      ]
+    }
+  }
+}

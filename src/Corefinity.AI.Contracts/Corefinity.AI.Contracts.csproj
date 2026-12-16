@@ -6,4 +6,9 @@
   <ItemGroup>
     <ProjectReference Include="..\Corefinity.Contracts\Corefinity.Contracts.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- The published schemas (repository /schemas) are the single source; they are embedded, never copied. -->
+    <EmbeddedResource Include="..\..\schemas\observations\observation-package.1.0.schema.json" LogicalName="schemas/observation-package.1.0.schema.json" />
+    <EmbeddedResource Include="..\..\schemas\extraction\extraction-request.1.0.schema.json" LogicalName="schemas/extraction-request.1.0.schema.json" />
+  </ItemGroup>
 </Project>

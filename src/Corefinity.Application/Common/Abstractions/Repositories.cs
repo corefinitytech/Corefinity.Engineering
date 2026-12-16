@@ -1,6 +1,8 @@
 using Corefinity.Domain.Audit;
 using Corefinity.Domain.Common;
 using Corefinity.Domain.Documents;
+using Corefinity.Domain.EngineeringEntities;
+using Corefinity.Domain.Observations;
 using Corefinity.Domain.Projects;
 using Corefinity.Domain.Sources;
 
@@ -48,4 +50,36 @@ public interface ISourceReferenceRepository
     Task<int> CountByRevisionAsync(DocumentRevisionId revisionId, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<SourceReference>> GetManyAsync(IReadOnlyCollection<SourceReferenceId> ids, CancellationToken cancellationToken);
+
+    /// <summary>The references of a revision with the given location keys; unknown keys are simply absent.</summary>
+    Task<IReadOnlyList<SourceReference>> FindByLocationKeysAsync(DocumentRevisionId revisionId, IReadOnlyCollection<string> locationKeys, CancellationToken cancellationToken);
+}
+
+public interface IContractImportRepository
+{
+    void Add(ContractImport contractImport);
+
+    Task<ContractImport?> FindAcceptedAsync(ProjectId projectId, Guid packageId, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<ContractImport>> ListByProjectAsync(ProjectId projectId, CancellationToken cancellationToken);
+}
+
+public interface IObservationRepository
+{
+    void AddRange(IEnumerable<Observation> observations);
+
+    Task<IReadOnlyList<Observation>> GetManyAsync(IReadOnlyCollection<ObservationId> ids, CancellationToken cancellationToken);
+}
+
+public interface IInterpretationRepository
+{
+    void AddRange(IEnumerable<Interpretation> interpretations);
+
+    /// <summary>Tracked, for review.</summary>
+    Task<Interpretation?> FindAsync(InterpretationId id, CancellationToken cancellationToken);
+
+    /// <summary>Tracked, for review: every interpretation of one attribute of one tagged item.</summary>
+    Task<IReadOnlyList<Interpretation>> ListForAttributeAsync(ProjectId projectId, string normalizedTag, AttributeKey attributeKey, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<Interpretation>> ListByProjectAsync(ProjectId projectId, CancellationToken cancellationToken);
 }

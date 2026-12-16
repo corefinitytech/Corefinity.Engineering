@@ -20,7 +20,7 @@ public sealed class SpreadsheetCellReference : SourceReference
         int rowNumber,
         int columnNumber,
         string? columnHeader)
-        : base(id, projectId, documentRevisionId, extractedText)
+        : base(id, projectId, documentRevisionId, extractedText, KeyFor(worksheet, rowNumber, columnNumber))
     {
         Worksheet = worksheet;
         RowNumber = rowNumber;
@@ -62,6 +62,13 @@ public sealed class SpreadsheetCellReference : SourceReference
 
     public override string Describe() =>
         Worksheet is null ? $"Cell {CellAddress}" : $"Sheet '{Worksheet}', cell {CellAddress}";
+
+    /// <summary>The <see cref="SourceReference.LocationKey"/> of a cell: <c>Sheet!A1</c>, or <c>A1</c> without a sheet.</summary>
+    public static string KeyFor(string? worksheet, int rowNumber, int columnNumber)
+    {
+        var address = ToColumnLetters(columnNumber) + rowNumber.ToString(CultureInfo.InvariantCulture);
+        return worksheet is null ? address : worksheet + "!" + address;
+    }
 
     /// <summary>Converts a 1-based column number to spreadsheet letters (1 → A, 27 → AA).</summary>
     public static string ToColumnLetters(int columnNumber)

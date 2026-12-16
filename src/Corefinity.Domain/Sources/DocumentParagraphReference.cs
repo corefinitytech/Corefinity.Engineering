@@ -1,3 +1,5 @@
+using System.Globalization;
+
 using Corefinity.Domain.Common;
 
 namespace Corefinity.Domain.Sources;
@@ -15,7 +17,7 @@ public sealed class DocumentParagraphReference : SourceReference
         int paragraphNumber,
         string? headingPath,
         bool isHeading)
-        : base(id, projectId, documentRevisionId, extractedText)
+        : base(id, projectId, documentRevisionId, extractedText, KeyFor(paragraphNumber))
     {
         ParagraphNumber = paragraphNumber;
         HeadingPath = headingPath;
@@ -45,6 +47,9 @@ public sealed class DocumentParagraphReference : SourceReference
             Guard.Positive(paragraphNumber, "Paragraph number"),
             Guard.OptionalText(headingPath, "Heading path", HeadingPathMaxLength),
             isHeading);
+
+    /// <summary>The <see cref="SourceReference.LocationKey"/> of a paragraph: <c>P12</c>.</summary>
+    public static string KeyFor(int paragraphNumber) => "P" + paragraphNumber.ToString(CultureInfo.InvariantCulture);
 
     public override string Describe() =>
         HeadingPath is null ? $"Paragraph {ParagraphNumber}" : $"{HeadingPath}, paragraph {ParagraphNumber}";

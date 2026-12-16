@@ -65,9 +65,17 @@ and Rider support MTP natively. Add `xunit.runner.visualstudio` only if an IDE n
 Test-only packages: `Microsoft.Extensions.DependencyInjection` and `Microsoft.Extensions.Configuration` (10.0.16, MIT)
 for real composition tests.
 
-## D-011 JSON Schema validation library — Open (M4)
-Requirement from §5/§9. Not chosen. Evaluate in M4 on draft 2020-12 support, licence, maintenance status and .NET 10
-compatibility. Contracts already reject unknown/missing/null members at deserialization.
+## D-011 JSON Schema validation library — Proposed (M4)
+Requirement from §5/§9: validate contract packages against published JSON Schemas (draft 2020-12).
+Chosen: `LateApexEarlySpeed.Json.Schema` 5.0.1 (BSD-3-Clause; System.Text.Json based; draft 2020-12; actively
+released through 2026-12; ~400k downloads). Its dependencies are BSD-3-Clause (`LateApexEarlySpeed.Nullability.Generic`)
+and MIT (`Microsoft.Extensions.Http`, `System.Text.Json`).
+Rejected: `JsonSchema.Net` 9.x (no longer under a plain OSS licence: OSMF EULA / maintenance fee), `NJsonSchema`
+(MIT but Newtonsoft-based, drafts 4–7 only), `Corvus.Json.Validator` (Apache-2.0, but pulls in Roslyn at run time).
+Risk: one maintainer. Mitigation: used only in Infrastructure behind `Application.IJsonSchemaValidator`; replacing it
+touches one class. Schemas are embedded and self-contained; no `$ref` to external or HTTP documents is ever added,
+so the library's HTTP document loading is never used. Schema validation is the first gate; strict deserialization
+(`ContractJson`) and domain rules run after it.
 
 ## D-012 Contract versioning and serialization rules — Proposed
 `ContractHeader` (contractType, schemaVersion, packageId, projectId, createdAtUtc). Versions are `MAJOR.MINOR`. A
@@ -161,10 +169,33 @@ are never followed; limits on cells, paragraphs and cell length (`ExtractionLimi
 mislabelled file marks the revision Failed with the reason; it never crashes the app.
 PDF: not supported yet (stored, marked NotSupported). Choosing a PDF library is a separate decision.
 
+## D-024 Observations, interpretations and the manual AI exchange — Proposed (M4)
+§8 lists Observation and Interpretation; §9 says AI output is validated, stored as observations or interpretations
+with provenance, and never updates approved data. Decisions:
+- **Observation** (immutable): one claim "these source locations state value V for attribute K of tag T", with
+  producer, optional confidence and at least one cited `SourceReference`. Belongs to the `ContractImport` it came in.
+- **Interpretation** (reviewable): a proposed value for (tag, attribute), supported by one or more observations
+  that state exactly the same value. Status `Proposed → Accepted | Rejected`, and `Superseded` when another value
+  is accepted later. Only an engineer's review (M5) moves it; accepting is what writes the entity attribute.
+- Interpretations reference the *tag*, not an `EngineeringEntity`: importing AI output creates no entities. Entities
+  are created or updated only from accepted interpretations (M5).
+- **Requirement** (§8) is not introduced yet. The first workflow (§15) needs "confirm a value / reject an
+  interpretation", which Interpretation covers. A Requirement aggregate with its own lifecycle will be proposed
+  when a workflow needs requirements distinct from attribute values. No silent spec change: this is a deferral.
+- **Citations** use `documents[].contentSha256` (exact bytes of an imported revision) + a per-revision
+  `LocationKey` (`Equipment!D2`, `D2`, `P12`, `T1.R2C3`) instead of database ids: short and copyable for an AI,
+  deterministic for the same file, and impossible to resolve against a different revision.
+- **Every import is recorded** as a `ContractImport` (accepted or rejected, with reasons and SHA-256). A package id
+  can be accepted once per project. A package is all-or-nothing: any error rejects it entirely.
+- **Exchange is manual** (§9 "manually supplied files"): the desktop exports a `corefinity.extraction-request` with
+  the extracted text, generic instructions and the response schema; the user decides where it goes. No provider API.
+- Processing status (§9 "validation or processing status") is recorded on receipt (`ContractImport.Status`), not
+  self-declared inside the package: a producer cannot vouch for its own validity.
+
 ---
 
 ## Open items carried from master context §18
-- PDF library (later), after licence/compatibility checks. XLSX/CSV and DOCX: decided in D-023.
+- PDF library (later), after licence/compatibility checks. XLSX/CSV and DOCX: decided in D-023. JSON Schema: D-011.
 - Revit communication mechanism beyond JSON packages in the project workspace (M6).
 - Exact domain relationships: initial ones decided in M1 (D-018, D-020, D-021); later concepts per milestone.
 - Future AI provider integration, customer configuration model, multi-user/PostgreSQL migration strategy.

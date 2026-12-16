@@ -2,6 +2,8 @@ using Corefinity.Application.Common.Abstractions;
 using Corefinity.Domain.Audit;
 using Corefinity.Domain.Common;
 using Corefinity.Domain.Documents;
+using Corefinity.Domain.EngineeringEntities;
+using Corefinity.Domain.Observations;
 using Corefinity.Domain.Projects;
 using Corefinity.Domain.Sources;
 
@@ -83,4 +85,56 @@ internal sealed class SourceReferenceRepository(CorefinityDbContext context) : I
 
     public async Task<IReadOnlyList<SourceReference>> GetManyAsync(IReadOnlyCollection<SourceReferenceId> ids, CancellationToken cancellationToken) =>
         await context.SourceReferences.AsNoTracking().Where(s => ids.Contains(s.Id)).ToListAsync(cancellationToken).ConfigureAwait(false);
+
+    public async Task<IReadOnlyList<SourceReference>> FindByLocationKeysAsync(
+        DocumentRevisionId revisionId, IReadOnlyCollection<string> locationKeys, CancellationToken cancellationToken) =>
+        await context.SourceReferences.AsNoTracking()
+            .Where(s => s.DocumentRevisionId == revisionId && locationKeys.Contains(s.LocationKey))
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+}
+
+internal sealed class ContractImportRepository(CorefinityDbContext context) : IContractImportRepository
+{
+    public void Add(ContractImport contractImport) => context.ContractImports.Add(contractImport);
+
+    public Task<ContractImport?> FindAcceptedAsync(ProjectId projectId, Guid packageId, CancellationToken cancellationToken) =>
+        context.ContractImports.AsNoTracking()
+            .SingleOrDefaultAsync(i => i.ProjectId == projectId && i.PackageId == packageId && i.Status == ContractImportStatus.Accepted, cancellationToken);
+
+    public async Task<IReadOnlyList<ContractImport>> ListByProjectAsync(ProjectId projectId, CancellationToken cancellationToken) =>
+        await context.ContractImports.AsNoTracking()
+            .Where(i => i.ProjectId == projectId)
+            .OrderByDescending(i => i.ImportedAtUtc)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+}
+
+internal sealed class ObservationRepository(CorefinityDbContext context) : IObservationRepository
+{
+    public void AddRange(IEnumerable<Observation> observations) => context.Observations.AddRange(observations);
+
+    public async Task<IReadOnlyList<Observation>> GetManyAsync(IReadOnlyCollection<ObservationId> ids, CancellationToken cancellationToken) =>
+        await context.Observations.AsNoTracking().Where(o => ids.Contains(o.Id)).ToListAsync(cancellationToken).ConfigureAwait(false);
+}
+
+internal sealed class InterpretationRepository(CorefinityDbContext context) : IInterpretationRepository
+{
+    public void AddRange(IEnumerable<Interpretation> interpretations) => context.Interpretations.AddRange(interpretations);
+
+    public Task<Interpretation?> FindAsync(InterpretationId id, CancellationToken cancellationToken) =>
+        context.Interpretations.SingleOrDefaultAsync(i => i.Id == id, cancellationToken);
+
+    public async Task<IReadOnlyList<Interpretation>> ListForAttributeAsync(
+        ProjectId projectId, string normalizedTag, AttributeKey attributeKey, CancellationToken cancellationToken) =>
+        await context.Interpretations
+            .Where(i => i.ProjectId == projectId && i.NormalizedTag == normalizedTag && i.AttributeKey == attributeKey)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+    public async Task<IReadOnlyList<Interpretation>> ListByProjectAsync(ProjectId projectId, CancellationToken cancellationToken) =>
+        await context.Interpretations.AsNoTracking()
+            .Where(i => i.ProjectId == projectId)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
 }

@@ -2,6 +2,7 @@ using Corefinity.Domain.Audit;
 using Corefinity.Domain.Common;
 using Corefinity.Domain.Documents;
 using Corefinity.Domain.EngineeringEntities;
+using Corefinity.Domain.Observations;
 using Corefinity.Domain.Projects;
 using Corefinity.Domain.Sources;
 using Corefinity.Infrastructure.Persistence.Conversions;
@@ -29,6 +30,12 @@ public sealed class CorefinityDbContext(DbContextOptions<CorefinityDbContext> op
     public DbSet<EngineeringEntity> EngineeringEntities => Set<EngineeringEntity>();
 
     public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
+
+    public DbSet<ContractImport> ContractImports => Set<ContractImport>();
+
+    public DbSet<Observation> Observations => Set<Observation>();
+
+    public DbSet<Interpretation> Interpretations => Set<Interpretation>();
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
@@ -105,6 +112,10 @@ internal static class PersistenceGuards
                     break;
                 case SourceReference reference when entry.State is EntityState.Modified or EntityState.Deleted:
                     throw new InvalidOperationException($"Source reference {reference.Id} is immutable and cannot be changed or deleted.");
+                case ContractImport contractImport when entry.State is EntityState.Modified or EntityState.Deleted:
+                    throw new InvalidOperationException($"Contract import {contractImport.Id} is a permanent record and cannot be changed or deleted.");
+                case Observation observation when entry.State is EntityState.Modified or EntityState.Deleted:
+                    throw new InvalidOperationException($"Observation {observation.Id} is immutable and cannot be changed or deleted.");
                 case AuditEvent auditEvent when entry.State is EntityState.Modified or EntityState.Deleted:
                     throw new InvalidOperationException($"Audit event {auditEvent.Id} is append-only and cannot be changed or deleted.");
             }

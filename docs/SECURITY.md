@@ -1,6 +1,6 @@
 # Security and Data Ownership
 
-*Reflects the code as of Milestone 2. Requirements from master context §13.*
+*Reflects the code as of Milestone 4. Requirements from master context §13.*
 
 ## Where data lives
 
@@ -11,7 +11,15 @@
 | Logs | `<data root>\Logs\corefinity-YYYYMMDD.log` | Rolling daily, 30 files, 20 MB each. |
 
 Nothing is sent over the network. No component uploads project files, and there is no AI provider integration.
-AI exchange (Milestone 4) works through files the engineer chooses to hand over and import manually.
+AI exchange works through files the engineer chooses to hand over and import manually (M4):
+
+- "Export AI extraction request" writes a JSON file containing the **extracted text** of the latest extracted
+  revision of every document in the project, to a location the user picks. It is audited. The user is responsible
+  for only giving it to an AI service their organisation permits for that project's data.
+- "Import observation package" reads a JSON file (max 20 MB, UTF-8). It is validated against the published schema,
+  then strictly deserialized, then checked against the project (project id, document hashes, location keys, domain
+  rules). Any error rejects the whole file; the rejection and its reasons are recorded. Accepted values are only
+  proposals.
 
 ## Input files
 
@@ -50,7 +58,8 @@ Every import goes through `IDocumentFileStore.InspectAsync` and `DocumentFormats
 
 ## Execution
 
-- Corefinity never executes scripts, macros or code from imported files or AI responses (§4.6).
+- Corefinity never executes scripts, macros or code from imported files or AI responses (§4.6). Contract packages
+  are data only; schemas are embedded in the application and never fetched from the network.
 - XLSX/DOCX are read as data with the Open XML SDK (M3); macros and external links are not evaluated.
 
 ## Customer data

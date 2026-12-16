@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:corefinity:schema:extraction-request:1.0",
+  "title": "Corefinity extraction request 1.0",
+  "description": "A scoped request, exported by the desktop application, asking an AI model (or a person) to read engineering values from extracted document content and answer with an observation package. The user decides whether and where to send it; the application never uploads it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["header", "instructions", "response", "documents", "sources"],
+  "properties": {
+    "header": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contractType", "schemaVersion", "packageId", "projectId", "createdAtUtc"],
+      "properties": {
+        "contractType": { "const": "corefinity.extraction-request" },
+        "schemaVersion": { "type": "string", "pattern": "^1\\.0$" },
+        "packageId": { "type": "string", "format": "uuid" },
+        "projectId": { "type": "string", "format": "uuid" },
+        "createdAtUtc": { "type": "string", "format": "date-time" }
+      }
+    },
+    "instructions": { "type": "string", "minLength": 1 },
+    "response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contractType", "schemaVersion", "jsonSchema"],
+      "properties": {
+        "contractType": { "const": "corefinity.observation-package" },
+        "schemaVersion": { "type": "string" },
+        "jsonSchema": { "type": "object", "description": "The JSON Schema the response must satisfy." }
+      }
+    },
+    "documents": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["alias", "documentRevisionId", "title", "fileName", "revisionNumber", "revisionLabel", "contentSha256"],
+        "properties": {
+          "alias": { "type": "string" },
+          "documentRevisionId": { "type": "string", "format": "uuid" },
+          "title": { "type": "string" },
+          "fileName": { "type": "string" },
+          "revisionNumber": { "type": "integer", "minimum": 1 },
+          "revisionLabel": { "type": ["string", "null"] },
+          "contentSha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+        }
+      }
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["document", "location", "kind", "context", "text"],
+        "properties": {
+          "document": { "type": "string" },
+          "location": { "type": "string" },
+          "kind": { "enum": ["spreadsheet-cell", "document-paragraph", "document-heading", "document-table-cell"] },
+          "context": { "type": ["string", "null"], "description": "Column header for cells, heading path for paragraphs." },
+          "text": { "type": "string" }
+        }
+      }
+    }
+  }
+}

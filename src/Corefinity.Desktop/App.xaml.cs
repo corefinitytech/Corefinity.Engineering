@@ -115,6 +115,7 @@ public partial class App
         // Pages are singletons: their state survives navigation; data is reloaded on each visit.
         builder.Services.AddSingleton<ProjectsViewModel>();
         builder.Services.AddSingleton<DocumentsViewModel>();
+        builder.Services.AddSingleton<EngineeringDataViewModel>();
 
         builder.Services.AddSingleton<MainWindowViewModel>();
         builder.Services.AddSingleton<MainWindow>();

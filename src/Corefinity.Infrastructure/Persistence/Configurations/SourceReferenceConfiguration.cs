@@ -21,7 +21,9 @@ internal sealed class SourceReferenceConfiguration : IEntityTypeConfiguration<So
         builder.Property(s => s.ExtractedText).HasMaxLength(SourceReference.ExtractedTextMaxLength).IsRequired();
         builder.HasOne<Project>().WithMany().HasForeignKey(s => s.ProjectId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<DocumentRevision>().WithMany().HasForeignKey(s => s.DocumentRevisionId).OnDelete(DeleteBehavior.Restrict);
-        builder.HasIndex(s => s.DocumentRevisionId);
+        builder.Property(s => s.LocationKey).HasMaxLength(SourceReference.LocationKeyMaxLength).IsRequired();
+        // Contract packages cite locations by key; one key identifies one location per revision.
+        builder.HasIndex(s => new { s.DocumentRevisionId, s.LocationKey }).IsUnique();
 
         builder.HasDiscriminator<string>("Kind")
             .HasValue<SpreadsheetCellReference>("spreadsheet-cell")

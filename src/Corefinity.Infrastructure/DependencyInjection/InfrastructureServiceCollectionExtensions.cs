@@ -1,4 +1,5 @@
 using Corefinity.Application.Common.Abstractions;
+using Corefinity.Infrastructure.Contracts;
 using Corefinity.Infrastructure.FileStorage;
 using Corefinity.Infrastructure.Identity;
 using Corefinity.Infrastructure.Persistence;
@@ -42,9 +43,13 @@ public static class InfrastructureServiceCollectionExtensions
         services.TryAddScoped<IDocumentRepository, DocumentRepository>();
         services.TryAddScoped<IAuditLog, AuditLog>();
         services.TryAddScoped<ISourceReferenceRepository, SourceReferenceRepository>();
+        services.TryAddScoped<IContractImportRepository, ContractImportRepository>();
+        services.TryAddScoped<IObservationRepository, ObservationRepository>();
+        services.TryAddScoped<IInterpretationRepository, InterpretationRepository>();
 
         services.TryAddSingleton<IDocumentFileStore, LocalDocumentFileStore>();
         services.TryAddSingleton<ICurrentUser, WindowsCurrentUser>();
+        services.TryAddSingleton<IJsonSchemaValidator, JsonSchemaValidator>();
 
         return services;
     }

@@ -21,5 +21,5 @@ capacity). Later milestones use these to show conflict detection and review.
 Regenerate with:
 
 ```powershell
-dotnet run --project tools/Corefinity.SampleGenerator -- samples
+dotnet run --project tools/Corefinity.SampleGenerator -- .
 ```

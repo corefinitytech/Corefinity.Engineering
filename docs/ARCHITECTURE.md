@@ -14,7 +14,7 @@ infrastructure, no plugin framework (master context §4.8).
 |---|---|---|---|
 | `Corefinity.Domain` | `net10.0` | Engineering information model and invariants. Framework-free. | Projects, documents/revisions, source references, engineering entities (see DATA_MODEL.md). |
 | `Corefinity.Contracts` | `net10.0` | Stable, versioned integration contracts shared with the Revit add-in and file packages. Framework-free. | `ContractHeader`, `ContractSchemaVersion`, `ContractHeaderValidator`, `ContractJson` (strict serializer settings). |
-| `Corefinity.AI.Contracts` | `net10.0` | AI request/response contracts and their validation. | Empty (M4). |
+| `Corefinity.AI.Contracts` | `net10.0` | AI request/response contracts and their validation. | `ExtractionRequest`, `ObservationPackage`, contract type constants, embedded JSON Schemas (`schemas/`). |
 | `Corefinity.Application` | `net10.0` | Use cases and the abstractions infrastructure must implement. | `ILocalDataLocation`, `IApplicationEnvironmentService`, `AddCorefinityApplication()`. |
 | `Corefinity.OperationEngine` | `net10.0` | Operation planning, preconditions, approval rules, reconciliation. No Autodesk API. | Empty (M7). |
 | `Corefinity.DocumentProcessing` | `net10.0` | One adapter per input format, returning extraction results with provenance. | CSV (in-house), XLSX and DOCX (OpenXml SDK) adapters implementing `Contracts.Extraction.IDocumentExtractor`. |
@@ -40,6 +40,7 @@ Each contains only an `AssemblyMarker` used by the architecture tests.
                          Revit.Addin ─────────────┘   (separate solution; + RevitAPI/RevitAPIUI)
 
 Desktop also references DocumentProcessing, only to register its adapters (composition root).
+Application also references AI.Contracts, to export requests and import observation packages.
 ```
 
 Allowed project references, exactly:
@@ -49,7 +50,7 @@ Allowed project references, exactly:
 | Domain | – |
 | Contracts | – |
 | AI.Contracts | Contracts |
-| Application | Domain, Contracts |
+| Application | Domain, Contracts, AI.Contracts |
 | OperationEngine | Domain, Contracts |
 | DocumentProcessing | Contracts |
 | Infrastructure | Application, Domain |

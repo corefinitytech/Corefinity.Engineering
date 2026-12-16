@@ -1,5 +1,6 @@
 using Corefinity.Application.Common.Diagnostics;
 using Corefinity.Application.Documents;
+using Corefinity.Application.EngineeringData;
 using Corefinity.Application.Extraction;
 using Corefinity.Application.Projects;
 
@@ -21,6 +22,7 @@ public static class ApplicationServiceCollectionExtensions
         services.TryAddScoped<IProjectService, ProjectService>();
         services.TryAddScoped<IDocumentService, DocumentService>();
         services.TryAddScoped<IExtractionService, ExtractionService>();
+        services.TryAddScoped<IObservationPackageService, ObservationPackageService>();
         return services;
     }
 }
