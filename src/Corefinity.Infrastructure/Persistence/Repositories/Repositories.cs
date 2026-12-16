@@ -6,6 +6,7 @@ using Corefinity.Domain.Documents;
 using Corefinity.Domain.EngineeringEntities;
 using Corefinity.Domain.Models;
 using Corefinity.Domain.Observations;
+using Corefinity.Domain.Operations;
 using Corefinity.Domain.Projects;
 using Corefinity.Domain.Sources;
 
@@ -212,4 +213,45 @@ internal sealed class ModelReferenceRepository(CorefinityDbContext context) : IM
 
     public async Task<IReadOnlyList<ModelReference>> ListByProjectAsync(ProjectId projectId, CancellationToken cancellationToken) =>
         await context.ModelReferences.AsNoTracking().Where(r => r.ProjectId == projectId).ToListAsync(cancellationToken).ConfigureAwait(false);
+}
+
+internal sealed class ParameterMappingRepository(CorefinityDbContext context) : IParameterMappingRepository
+{
+    public void Add(ParameterMapping mapping) => context.ParameterMappings.Add(mapping);
+
+    public void Remove(ParameterMapping mapping) => context.ParameterMappings.Remove(mapping);
+
+    public Task<ParameterMapping?> FindAsync(ParameterMappingId id, CancellationToken cancellationToken) =>
+        context.ParameterMappings.SingleOrDefaultAsync(m => m.Id == id, cancellationToken);
+
+    public async Task<IReadOnlyList<ParameterMapping>> ListByProjectAsync(ProjectId projectId, CancellationToken cancellationToken) =>
+        await context.ParameterMappings.AsNoTracking().Where(m => m.ProjectId == projectId).ToListAsync(cancellationToken).ConfigureAwait(false);
+}
+
+internal sealed class ModelOperationRepository(CorefinityDbContext context) : IModelOperationRepository
+{
+    public void AddRange(IEnumerable<ModelOperation> operations) => context.ModelOperations.AddRange(operations);
+
+    public Task<ModelOperation?> FindAsync(ModelOperationId id, CancellationToken cancellationToken) =>
+        context.ModelOperations.SingleOrDefaultAsync(o => o.Id == id, cancellationToken);
+
+    public async Task<IReadOnlyList<ModelOperation>> ListByStatusAsync(ProjectId projectId, OperationStatus status, CancellationToken cancellationToken) =>
+        await context.ModelOperations.Where(o => o.ProjectId == projectId && o.Status == status).ToListAsync(cancellationToken).ConfigureAwait(false);
+
+    public async Task<IReadOnlyList<ModelOperation>> ListByPackageAsync(ProjectId projectId, Guid packageId, CancellationToken cancellationToken) =>
+        await context.ModelOperations.Where(o => o.ProjectId == projectId && o.PackageId == packageId).ToListAsync(cancellationToken).ConfigureAwait(false);
+
+    public async Task<IReadOnlyList<ModelOperation>> ListByProjectAsync(ProjectId projectId, CancellationToken cancellationToken) =>
+        await context.ModelOperations.AsNoTracking().Where(o => o.ProjectId == projectId).ToListAsync(cancellationToken).ConfigureAwait(false);
+}
+
+internal sealed class ExecutionRecordRepository(CorefinityDbContext context) : IExecutionRecordRepository
+{
+    public void Add(ExecutionRecord record) => context.ExecutionRecords.Add(record);
+
+    public Task<bool> ResultExistsAsync(ProjectId projectId, Guid resultPackageId, CancellationToken cancellationToken) =>
+        context.ExecutionRecords.AnyAsync(e => e.ProjectId == projectId && e.ResultPackageId == resultPackageId, cancellationToken);
+
+    public async Task<IReadOnlyList<ExecutionRecord>> ListByProjectAsync(ProjectId projectId, CancellationToken cancellationToken) =>
+        await context.ExecutionRecords.AsNoTracking().Where(e => e.ProjectId == projectId).ToListAsync(cancellationToken).ConfigureAwait(false);
 }

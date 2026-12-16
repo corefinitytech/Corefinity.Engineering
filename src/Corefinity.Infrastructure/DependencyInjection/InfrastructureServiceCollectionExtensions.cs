@@ -52,6 +52,9 @@ public static class InfrastructureServiceCollectionExtensions
         services.TryAddScoped<IRevitModelRepository, RevitModelRepository>();
         services.TryAddScoped<IModelSnapshotRepository, ModelSnapshotRepository>();
         services.TryAddScoped<IModelReferenceRepository, ModelReferenceRepository>();
+        services.TryAddScoped<IParameterMappingRepository, ParameterMappingRepository>();
+        services.TryAddScoped<IModelOperationRepository, ModelOperationRepository>();
+        services.TryAddScoped<IExecutionRecordRepository, ExecutionRecordRepository>();
 
         services.AddOptions<RevitExchangeOptions>().Bind(configuration.GetSection(RevitExchangeOptions.SectionName));
         services.TryAddSingleton<IRevitExchange, RevitExchangeFolderClient>();

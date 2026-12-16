@@ -138,5 +138,29 @@ Delivered:
 Limitations: the add-in has not been loaded in Revit; the folder watcher, ribbon, snapshot reader and transaction code
 are verified only by compilation. Snapshots read instance parameters of the requested categories only.
 
-## Milestones 7–8
-Operations, demonstration and hardening. See master context §16.
+## Milestone 7 — Approved operations into Revit ✅ (2026-12-16; not yet run inside Revit)
+
+Delivered:
+- Domain (`Corefinity.Domain.Operations`): `ParameterMapping` (attribute → Revit text parameter, unique per project;
+  Mark refused), `ModelOperation` with the §12 lifecycle (Proposed → Validated → Approved → Executing → Reconciled →
+  Completed, plus Rejected, Blocked, Stale, Failed, PartiallyCompleted, RequiresReview) and a SHA-256 fingerprint of its
+  content that the approval records, `ExecutionRecord` (immutable, per package, values before/after per operation).
+  Migration `AddOperations`.
+- OperationEngine: `OperationPlanner.Plan` (confirmed values × active links × mappings × latest snapshot → proposals
+  only where a writable text parameter differs; a note for every attribute it cannot write) and
+  `CheckStillCurrent` (re-checked before sending against the newest snapshot).
+- Application: `IOperationService` (mappings, prepare, approve, reject, send approved, set aside, history) and
+  `ExecutionResultHandler`, the M6 `IRevitResponseHandler` hook: schema validation, matching to the sent package,
+  idempotent per result id, reconciliation.
+- Add-in: unchanged from M6; it already executes `revit-operation-package` (one transaction, all preconditions first,
+  read-back).
+- Desktop: "Model Operations" page (operations with target, previous and new value, source; approval dialog showing all
+  of them; parameter mappings; execution history).
+- Tests: lifecycle (Domain.Tests), planner (OperationEngine.Tests), workflows with a simulated add-in that runs the
+  shared `OperationPreconditions` on real packages: completed, stale in Revit, blocked by identity, stale before
+  sending, read-back mismatch, rejected never sent, duplicate result, set aside.
+
+Limitations: only text parameters (D-027); the add-in's execution path has not run inside Revit.
+
+## Milestone 8
+Demonstration dataset and hardening. See master context §16.

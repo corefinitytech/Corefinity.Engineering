@@ -1,0 +1,92 @@
+<UserControl x:Class="Corefinity.Desktop.Views.Pages.OperationsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:Corefinity.Desktop.ViewModels.Pages"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance Type=vm:OperationsViewModel}">
+    <DockPanel>
+        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+            <TextBlock Text="Model operations" Style="{StaticResource PageTitle}" />
+            <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap"
+                       Text="Confirmed values are proposed for mapped Revit text parameters where the model differs. Each change needs explicit approval. Revit checks the target again before changing anything, and success is recorded only when the value read back matches." />
+        </StackPanel>
+        <ContentControl DockPanel.Dock="Top" Content="{Binding}" ContentTemplate="{StaticResource PageMessages}" Focusable="False" />
+
+        <TabControl>
+            <TabItem Header="Operations">
+                <Grid Margin="0,8,0,0" IsEnabled="{Binding ProjectContext.HasProject}">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,8">
+                        <Button Content="Prepare operations" Command="{Binding PrepareCommand}" />
+                        <Button Content="Send approved to Revit" Command="{Binding SendCommand}" Style="{StaticResource PrimaryButton}" />
+                        <Button Content="Receive from Revit" Command="{Binding ReceiveCommand}" />
+                    </StackPanel>
+                    <DataGrid Grid.Row="1" ItemsSource="{Binding Operations}" SelectedItem="{Binding SelectedOperation}">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="110" />
+                            <DataGridTextColumn Header="Tag" Binding="{Binding EntityTag}" Width="80" />
+                            <DataGridTextColumn Header="Parameter" Binding="{Binding ParameterName}" Width="110" />
+                            <DataGridTextColumn Header="Change" Binding="{Binding Change}" Width="*" />
+                            <DataGridTextColumn Header="Element" Binding="{Binding ElementId}" Width="80" />
+                            <DataGridTextColumn Header="Approved by" Binding="{Binding ApprovedBy}" Width="100" />
+                            <DataGridTextColumn Header="Read back" Binding="{Binding ObservedAfter}" Width="100" />
+                            <DataGridTextColumn Header="Message" Binding="{Binding Message}" Width="2*" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                    <TextBox Grid.Row="2" Margin="0,8,0,0" IsReadOnly="True" TextWrapping="Wrap" MinHeight="60" MaxHeight="120" VerticalScrollBarVisibility="Auto"
+                             Text="{Binding SelectedOperation.SupportingSources, Mode=OneWay}" ToolTip="Supporting source of the selected operation" />
+                    <DockPanel Grid.Row="3" Margin="0,8,0,0">
+                        <TextBlock DockPanel.Dock="Left" Text="Comment / reason:" VerticalAlignment="Center" Style="{StaticResource Muted}" Margin="0,0,6,0" />
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <Button Content="Approve…" Command="{Binding ApproveCommand}" Style="{StaticResource PrimaryButton}" />
+                            <Button Content="Reject" Command="{Binding RejectCommand}" />
+                            <Button Content="Set aside (no result)" Command="{Binding SetAsideCommand}" />
+                        </StackPanel>
+                        <TextBox Text="{Binding Comment, UpdateSourceTrigger=PropertyChanged}" MaxLength="1000" VerticalContentAlignment="Center" Margin="0,0,8,0" />
+                    </DockPanel>
+                </Grid>
+            </TabItem>
+            <TabItem Header="Parameter mappings">
+                <DockPanel Margin="0,8,0,0" IsEnabled="{Binding ProjectContext.HasProject}">
+                    <TextBlock DockPanel.Dock="Top" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,8"
+                               Text="Which Revit text parameter receives each confirmed attribute. Only writable project or shared text parameters can be targets; Mark and built-in parameters never are." />
+                    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">
+                        <TextBlock Text="Attribute:" VerticalAlignment="Center" Style="{StaticResource Muted}" Margin="0,0,6,0" />
+                        <TextBox Width="140" Text="{Binding NewAttributeKey, UpdateSourceTrigger=PropertyChanged}" VerticalContentAlignment="Center" />
+                        <TextBlock Text="Revit parameter:" VerticalAlignment="Center" Style="{StaticResource Muted}" Margin="12,0,6,0" />
+                        <TextBox Width="180" Text="{Binding NewParameterName, UpdateSourceTrigger=PropertyChanged}" VerticalContentAlignment="Center" />
+                        <Button Content="Add mapping" Command="{Binding AddMappingCommand}" Style="{StaticResource PrimaryButton}" Margin="8,0,0,0" />
+                        <Button Content="Remove selected" Command="{Binding RemoveMappingCommand}" />
+                    </StackPanel>
+                    <DataGrid ItemsSource="{Binding Mappings}" SelectedItem="{Binding SelectedMapping}">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Attribute" Binding="{Binding AttributeKey}" Width="*" />
+                            <DataGridTextColumn Header="Revit parameter" Binding="{Binding ParameterName}" Width="*" />
+                            <DataGridTextColumn Header="Added by" Binding="{Binding CreatedBy}" Width="*" />
+                            <DataGridTextColumn Header="Added" Binding="{Binding CreatedAtUtc, Converter={StaticResource LocalTime}}" Width="130" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </TabItem>
+            <TabItem Header="Execution history">
+                <DataGrid ItemsSource="{Binding Executions}" Margin="0,8,0,0">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Received" Binding="{Binding ReceivedAtUtc, Converter={StaticResource LocalTime}}" Width="130" />
+                        <DataGridTextColumn Header="Model" Binding="{Binding ModelTitle}" Width="*" />
+                        <DataGridTextColumn Header="Outcome" Binding="{Binding Outcome}" Width="130" />
+                        <DataGridTextColumn Header="Operations" Binding="{Binding OperationCount}" Width="80" />
+                        <DataGridTextColumn Header="Revit" Binding="{Binding HostVersion}" Width="*" />
+                        <DataGridTextColumn Header="Message" Binding="{Binding Message}" Width="2*" />
+                    </DataGrid.Columns>
+                </DataGrid>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</UserControl>

@@ -106,6 +106,17 @@ read-only, shared, built-in, ambiguous. `ModelReferences`: entity, model, elemen
 method (`MarkEqualsTag`/`Manual`), status (`Active`/`Missing`/`Unlinked`), who linked or unlinked and when, and the
 last snapshot it was checked against.
 
+### ParameterMapping, ModelOperation, ExecutionRecord (M7, D-027)
+`ParameterMappings`: project, attribute key (unique per project), Revit parameter name, who and when.
+`ModelOperations`: project, model, planned-from snapshot, model reference, entity and tag, element `UniqueId`,
+`ElementId` and Mark, attribute key, parameter, expected previous value, new value, basis interpretation, supporting
+sources, content fingerprint, status, and the timestamps and actors of validation, approval (with approved
+fingerprint and comment), rejection, sending (package id), reconciliation and completion, plus the values Revit read
+before and after and the latest message. Operations are never deleted.
+`ExecutionRecords` (immutable): operation package id, result package id (unique per project), outcome, message, Revit
+version, content hash, observed number of saves, execution and receive times; per operation `ExecutionItems`
+(result, value before and after, message).
+
 ## Persistence mapping
 
 - EF Core 10 + SQLite (`Corefinity.Infrastructure/Persistence`). Configurations in `Persistence/Configurations`.

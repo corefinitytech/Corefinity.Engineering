@@ -1,6 +1,6 @@
 # Architecture
 
-*Reflects the code as of Milestone 6. Intended future structure is marked as such.*
+*Reflects the code as of Milestone 7. Intended future structure is marked as such.*
 
 ## Style
 

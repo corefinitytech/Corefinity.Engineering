@@ -229,6 +229,25 @@ with provenance, and never updates approved data. Decisions:
 - **Revit 2026.0 runs .NET 8**: the add-in builds as `net8.0-windows` locally until Revit 2026.5.1 is installed (see
   REVIT_INTEGRATION.md). It was compiled against the installed RevitAPI.dll; it has **not** been run inside Revit.
 
+## D-027 Model operations: mapping, approval and reconciliation — Proposed (M7)
+- **What can be written**: only instance parameters with text storage that are project or shared parameters, not
+  read-only and not ambiguous; never Mark (it identifies elements) and never built-in parameters. Which parameter
+  receives which attribute is a per-project `ParameterMapping` set by an engineer, so no customer's parameter names
+  are in code. Values are written as the confirmed value's display text (for example `5500 L/s`); no unit conversion.
+- **Planning** compares confirmed values with the latest snapshot and proposes a change only where it differs; the
+  snapshot value becomes the expected previous value. No proposal while another for the same parameter is open, or
+  when a completed operation already applied that value after the snapshot was taken.
+- **Approval** is per operation, explicit (a dialog showing target, previous value, new value and source) and records
+  the approver, time, comment and the operation's content fingerprint. Rejected operations are never sent.
+- **Sending** re-checks each approved operation against the newest snapshot; a changed value or removed link makes it
+  Stale without sending. One package per model; operations are marked Executing and saved before the file is written.
+- **Execution** (add-in, M6): all preconditions are checked first; if any fails nothing changes (package Rejected).
+  Then one transaction; any Revit error rolls back all.
+- **Reconciliation**: an operation is Completed only when Revit read back exactly the new value. Otherwise Stale,
+  Blocked, Failed or PartiallyCompleted; a not-attempted operation goes to RequiresReview. An operation without a
+  result can be set aside for review by an engineer. Results are stored as immutable `ExecutionRecord`s; a result
+  is imported once.
+
 ---
 
 ## Open items carried from master context §18

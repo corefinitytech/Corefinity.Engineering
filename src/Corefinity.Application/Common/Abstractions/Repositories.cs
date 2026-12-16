@@ -5,6 +5,7 @@ using Corefinity.Domain.Documents;
 using Corefinity.Domain.EngineeringEntities;
 using Corefinity.Domain.Models;
 using Corefinity.Domain.Observations;
+using Corefinity.Domain.Operations;
 using Corefinity.Domain.Projects;
 using Corefinity.Domain.Sources;
 
@@ -145,4 +146,41 @@ public interface IModelReferenceRepository
     Task<IReadOnlyList<ModelReference>> ListLinkedAsync(RevitModelId modelId, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<ModelReference>> ListByProjectAsync(ProjectId projectId, CancellationToken cancellationToken);
+}
+
+public interface IParameterMappingRepository
+{
+    void Add(ParameterMapping mapping);
+
+    void Remove(ParameterMapping mapping);
+
+    /// <summary>Tracked.</summary>
+    Task<ParameterMapping?> FindAsync(ParameterMappingId id, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<ParameterMapping>> ListByProjectAsync(ProjectId projectId, CancellationToken cancellationToken);
+}
+
+public interface IModelOperationRepository
+{
+    void AddRange(IEnumerable<ModelOperation> operations);
+
+    /// <summary>Tracked.</summary>
+    Task<ModelOperation?> FindAsync(ModelOperationId id, CancellationToken cancellationToken);
+
+    /// <summary>Tracked.</summary>
+    Task<IReadOnlyList<ModelOperation>> ListByStatusAsync(ProjectId projectId, OperationStatus status, CancellationToken cancellationToken);
+
+    /// <summary>Tracked.</summary>
+    Task<IReadOnlyList<ModelOperation>> ListByPackageAsync(ProjectId projectId, Guid packageId, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<ModelOperation>> ListByProjectAsync(ProjectId projectId, CancellationToken cancellationToken);
+}
+
+public interface IExecutionRecordRepository
+{
+    void Add(ExecutionRecord record);
+
+    Task<bool> ResultExistsAsync(ProjectId projectId, Guid resultPackageId, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<ExecutionRecord>> ListByProjectAsync(ProjectId projectId, CancellationToken cancellationToken);
 }

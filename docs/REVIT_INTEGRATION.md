@@ -93,4 +93,10 @@ The add-in logs to `%LOCALAPPDATA%\Corefinity\Engineering\Logs\revit-addin-*.log
 4. In the desktop app, Revit Model page: *Request snapshot from Revit*. Within a second or two Revit should answer;
    press *Receive from Revit*. The model and its elements appear.
 5. *Link all suggested*. AHU-01 is linked.
-6. Check the add-in log for errors.
+6. Model Operations page, *Parameter mappings*: map `airflow` to `CF_Airflow`.
+7. *Prepare operations*, select the AHU-01 operation, *Approve…*, then *Send approved to Revit*. In Revit the
+   parameter changes (one undoable transaction named "Corefinity: apply approved parameter changes"). *Receive from Revit*: the
+   operation is Completed with the read-back value.
+8. Stale check: prepare and approve again after editing the value by hand in Revit, without a new snapshot; sending
+   and receiving must show Stale and Revit must be unchanged.
+9. Check the add-in log for errors.

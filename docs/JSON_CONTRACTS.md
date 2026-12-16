@@ -114,6 +114,9 @@ Files are named `<type>-<packageId>.json` and written to a temporary name, then 
 aside (`to-revit/processed`, `from-revit/imported`, `from-revit/rejected`), never deleted. Responses for another
 project stay in the folder until that project is opened.
 
+An execution result is accepted only when every operation it lists was sent in the named package; a result id is
+imported once. Operations the result does not mention are marked Failed (D-027).
+
 ## Planned contract families
 
 Project manifest, entity resolution proposal, requirement package and conflict report (§9) are designed with the

@@ -5,6 +5,7 @@ using Corefinity.Domain.Documents;
 using Corefinity.Domain.EngineeringEntities;
 using Corefinity.Domain.Models;
 using Corefinity.Domain.Observations;
+using Corefinity.Domain.Operations;
 using Corefinity.Domain.Projects;
 using Corefinity.Domain.Sources;
 using Corefinity.Infrastructure.Persistence.Conversions;
@@ -46,6 +47,12 @@ public sealed class CorefinityDbContext(DbContextOptions<CorefinityDbContext> op
     public DbSet<ModelSnapshot> ModelSnapshots => Set<ModelSnapshot>();
 
     public DbSet<ModelReference> ModelReferences => Set<ModelReference>();
+
+    public DbSet<ParameterMapping> ParameterMappings => Set<ParameterMapping>();
+
+    public DbSet<ModelOperation> ModelOperations => Set<ModelOperation>();
+
+    public DbSet<ExecutionRecord> ExecutionRecords => Set<ExecutionRecord>();
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
@@ -130,6 +137,10 @@ internal static class PersistenceGuards
                     throw new InvalidOperationException($"Model snapshot {snapshot.Id} is evidence of model state and cannot be changed or deleted.");
                 case SnapshotElement element when entry.State is EntityState.Modified or EntityState.Deleted:
                     throw new InvalidOperationException($"Snapshot element {element.Id} cannot be changed or deleted.");
+                case ExecutionRecord record when entry.State is EntityState.Modified or EntityState.Deleted:
+                    throw new InvalidOperationException($"Execution record {record.Id} is a permanent record and cannot be changed or deleted.");
+                case ModelOperation operation when entry.State == EntityState.Deleted:
+                    throw new InvalidOperationException($"Operation {operation.Id} is part of the project history and cannot be deleted.");
                 case AuditEvent auditEvent when entry.State is EntityState.Modified or EntityState.Deleted:
                     throw new InvalidOperationException($"Audit event {auditEvent.Id} is append-only and cannot be changed or deleted.");
             }

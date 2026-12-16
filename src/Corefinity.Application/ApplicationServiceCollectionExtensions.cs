@@ -3,6 +3,7 @@ using Corefinity.Application.Documents;
 using Corefinity.Application.EngineeringData;
 using Corefinity.Application.Extraction;
 using Corefinity.Application.Integrations;
+using Corefinity.Application.Operations;
 using Corefinity.Application.Projects;
 
 using Microsoft.Extensions.DependencyInjection;
@@ -27,6 +28,8 @@ public static class ApplicationServiceCollectionExtensions
         services.TryAddScoped<InterpretationViewBuilder>();
         services.TryAddScoped<IReviewService, ReviewService>();
         services.TryAddScoped<IRevitIntegrationService, RevitIntegrationService>();
+        services.TryAddScoped<IOperationService, OperationService>();
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<IRevitResponseHandler, ExecutionResultHandler>());
         return services;
     }
 }
