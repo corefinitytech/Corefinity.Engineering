@@ -262,4 +262,4 @@ requirement check; requirement-based checks need customer requirements, which ha
 - Exact domain relationships: initial ones decided in M1 (D-018, D-020, D-021); later concepts per milestone.
 - Future AI provider integration, customer configuration model, multi-user/PostgreSQL migration strategy.
 - Qatar prospect requirements: **none captured. Do not infer.**
-- Source hosting: no remote repository exists yet (owner to decide; proposed `corefinitytech/Corefinity.Engineering`, private).
+- Source hosting: `github.com/corefinitytech/Corefinity.Engineering` is the remote; commits are pushed by the owner.

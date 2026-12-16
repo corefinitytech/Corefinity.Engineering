@@ -9,7 +9,7 @@ Milestone 8:
   reader, transaction, failure handling and read-back are unproven. Follow REVIT_INTEGRATION.md, "Manual test".
 - **Desktop UI.** Every use case behind the UI is covered by workflow tests against a real SQLite database, and the
   app starts and migrates its database, but the pages have not been clicked through end to end by a person.
-- **CI.** The GitHub Actions workflow has not run (no remote repository yet).
+- **CI.** The GitHub Actions workflow has not run on these commits (they have not been pushed yet).
 
 ## Scope limits (by design for the MVP)
 - Inputs: CSV, XLSX and DOCX only. No PDF, DWG, IFC or images (D-023).
