@@ -31,8 +31,18 @@ public sealed partial class EngineeringDataViewModel(UseCaseRunner runner, Proje
 
     public ObservableCollection<ContractImportView> Imports { get; } = [];
 
+    public ObservableCollection<EngineeringEntityView> Entities { get; } = [];
+
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(AcceptCommand), nameof(RejectCommand))]
     private InterpretationView? _selectedInterpretation;
+
+    [ObservableProperty]
+    private EngineeringEntityView? _selectedEntity;
+
+    /// <summary>Optional reason recorded with the next accept or reject.</summary>
+    [ObservableProperty]
+    private string? _reviewComment;
 
     [ObservableProperty]
     private string? _exportScope;
@@ -96,7 +106,8 @@ public sealed partial class EngineeringDataViewModel(UseCaseRunner runner, Proje
 
         if (outcome.Status == ContractImportStatus.Accepted)
         {
-            StatusMessage = $"Accepted: {outcome.ObservationCount} observation(s) proposed as {outcome.InterpretationCount} interpretation(s). " +
+            StatusMessage = $"Accepted: {outcome.ObservationCount} observation(s) proposed as {outcome.InterpretationCount} interpretation(s)" +
+                (outcome.NewConflictCount > 0 ? $"; {outcome.NewConflictCount} new conflict(s) to review under Conflicts and Reviews. " : ". ") +
                 "Nothing is confirmed until an engineer reviews it.";
         }
         else
@@ -106,6 +117,36 @@ public sealed partial class EngineeringDataViewModel(UseCaseRunner runner, Proje
             ErrorMessage = $"The package was rejected; nothing from it was stored.{Environment.NewLine}{shown}{more}";
         }
     });
+
+    [RelayCommand(CanExecute = nameof(CanReview))]
+    private Task AcceptAsync() => ExecuteAsync(async () =>
+    {
+        var value = SelectedInterpretation!;
+        if (!dialogs.Confirm("Confirm value",
+            $"Confirm {value.EntityTag} {value.AttributeKey} = {value.Value}?{Environment.NewLine}{Environment.NewLine}" +
+            $"Source: {value.SourcesText}{Environment.NewLine}{Environment.NewLine}" +
+            "This sets the engineering data value. Other values for this attribute are marked superseded (kept for history)."))
+        {
+            return;
+        }
+
+        var outcome = await Runner.RunAsync<IReviewService, ReviewOutcome>((s, ct) => s.AcceptAsync(value.Id, ReviewComment, ct)).ConfigureAwait(true);
+        ReviewComment = null;
+        await ReloadAsync().ConfigureAwait(true);
+        StatusMessage = outcome.Summary;
+    });
+
+    [RelayCommand(CanExecute = nameof(CanReview))]
+    private Task RejectAsync() => ExecuteAsync(async () =>
+    {
+        var value = SelectedInterpretation!;
+        var outcome = await Runner.RunAsync<IReviewService, ReviewOutcome>((s, ct) => s.RejectAsync(value.Id, ReviewComment, ct)).ConfigureAwait(true);
+        ReviewComment = null;
+        await ReloadAsync().ConfigureAwait(true);
+        StatusMessage = outcome.Summary;
+    });
+
+    private bool CanReview() => SelectedInterpretation is { Status: InterpretationStatus.Proposed };
 
     private async Task<IReadOnlyList<Domain.Common.DocumentRevisionId>> LatestExtractedRevisionsAsync(Domain.Common.ProjectId projectId)
     {
@@ -124,6 +165,7 @@ public sealed partial class EngineeringDataViewModel(UseCaseRunner runner, Proje
     {
         Interpretations.Clear();
         Imports.Clear();
+        Entities.Clear();
         if (ProjectContext.Current is not { } project)
         {
             return;
@@ -137,6 +179,11 @@ public sealed partial class EngineeringDataViewModel(UseCaseRunner runner, Proje
         foreach (var item in await Runner.RunAsync<IObservationPackageService, IReadOnlyList<ContractImportView>>((s, ct) => s.ListImportsAsync(project.Id, ct)).ConfigureAwait(true))
         {
             Imports.Add(item);
+        }
+
+        foreach (var item in await Runner.RunAsync<IReviewService, IReadOnlyList<EngineeringEntityView>>((s, ct) => s.ListEntitiesAsync(project.Id, ct)).ConfigureAwait(true))
+        {
+            Entities.Add(item);
         }
 
         await LatestExtractedRevisionsAsync(project.Id).ConfigureAwait(true);

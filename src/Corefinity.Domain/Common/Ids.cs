@@ -119,3 +119,16 @@ public readonly record struct InterpretationId : IStronglyTypedId<Interpretation
 
     public override string ToString() => Value.ToString();
 }
+
+public readonly record struct ConflictId : IStronglyTypedId<ConflictId>
+{
+    public ConflictId(Guid value) => Value = StronglyTypedId.Require(value, nameof(ConflictId));
+
+    public Guid Value { get; }
+
+    public static ConflictId New() => new(StronglyTypedId.NewValue());
+
+    public static ConflictId From(Guid value) => new(value);
+
+    public override string ToString() => Value.ToString();
+}

@@ -91,6 +91,12 @@ Numbers compare exactly and **without unit conversion**: `5000 L/s` ≠ `18000 m
 
 Nothing in an imported package creates or changes an `EngineeringEntity`.
 
+### Conflict (M5, D-025)
+`Conflicts`: tag (+ normalized), attribute key, status (`Open`/`Resolved`), detection time, resolution
+(`ValueConfirmed`/`RejectedToOneValue`), confirmed interpretation, resolver and time, and the latest note.
+Competing interpretations are in `ConflictInterpretations`. A filtered unique index allows one open conflict per
+(project, tag, attribute). Conflicts never delete or change the interpretations they group.
+
 ## Persistence mapping
 
 - EF Core 10 + SQLite (`Corefinity.Infrastructure/Persistence`). Configurations in `Persistence/Configurations`.

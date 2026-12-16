@@ -66,7 +66,7 @@
         "entityTag": { "type": "string", "minLength": 1, "maxLength": 64, "description": "The item's tag as written in the source, for example AHU-01." },
         "entityCategory": { "type": ["string", "null"], "maxLength": 100 },
         "entityType": { "type": ["string", "null"], "maxLength": 200 },
-        "attributeKey": { "type": "string", "pattern": "^[a-z][a-z0-9._-]*$", "maxLength": 100 },
+        "attributeKey": { "type": "string", "pattern": "^[a-z][a-z0-9._-]*$", "maxLength": 64 },
         "value": { "$ref": "#/$defs/value" },
         "sources": {
           "type": "array",

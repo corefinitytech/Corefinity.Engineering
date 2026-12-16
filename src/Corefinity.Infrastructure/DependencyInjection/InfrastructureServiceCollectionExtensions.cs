@@ -46,6 +46,8 @@ public static class InfrastructureServiceCollectionExtensions
         services.TryAddScoped<IContractImportRepository, ContractImportRepository>();
         services.TryAddScoped<IObservationRepository, ObservationRepository>();
         services.TryAddScoped<IInterpretationRepository, InterpretationRepository>();
+        services.TryAddScoped<IConflictRepository, ConflictRepository>();
+        services.TryAddScoped<IEngineeringEntityRepository, EngineeringEntityRepository>();
 
         services.TryAddSingleton<IDocumentFileStore, LocalDocumentFileStore>();
         services.TryAddSingleton<ICurrentUser, WindowsCurrentUser>();

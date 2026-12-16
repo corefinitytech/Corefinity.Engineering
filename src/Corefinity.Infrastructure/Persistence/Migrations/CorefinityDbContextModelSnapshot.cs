@@ -60,6 +60,75 @@ namespace Corefinity.Infrastructure.Persistence.Migrations
                     b.ToTable("AuditEvents", (string)null);
                 });
 
+            modelBuilder.Entity("Corefinity.Domain.Conflicts.Conflict", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("AttributeKey")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("ConfirmedInterpretationId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("DetectedAtUtc")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("EntityTag")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("NormalizedTag")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(2000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long?>("NoteAtUtc")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("NoteBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Resolution")
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long?>("ResolvedAtUtc")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ResolvedBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConfirmedInterpretationId");
+
+                    b.HasIndex("ProjectId", "Status");
+
+                    b.HasIndex("ProjectId", "NormalizedTag", "AttributeKey")
+                        .IsUnique()
+                        .HasFilter("\"Status\" = 'Open'");
+
+                    b.ToTable("Conflicts", (string)null);
+                });
+
             modelBuilder.Entity("Corefinity.Domain.Documents.Document", b =>
                 {
                     b.Property<Guid>("Id")
@@ -537,6 +606,46 @@ namespace Corefinity.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("ProjectId")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Corefinity.Domain.Conflicts.Conflict", b =>
+                {
+                    b.HasOne("Corefinity.Domain.Observations.Interpretation", null)
+                        .WithMany()
+                        .HasForeignKey("ConfirmedInterpretationId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Corefinity.Domain.Projects.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.OwnsMany("Corefinity.Domain.Conflicts.ConflictMember", "Members", b1 =>
+                        {
+                            b1.Property<Guid>("ConflictId")
+                                .HasColumnType("TEXT");
+
+                            b1.Property<Guid>("InterpretationId")
+                                .HasColumnType("TEXT");
+
+                            b1.HasKey("ConflictId", "InterpretationId");
+
+                            b1.HasIndex("InterpretationId");
+
+                            b1.ToTable("ConflictInterpretations", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("ConflictId");
+
+                            b1.HasOne("Corefinity.Domain.Observations.Interpretation", null)
+                                .WithMany()
+                                .HasForeignKey("InterpretationId")
+                                .OnDelete(DeleteBehavior.Restrict)
+                                .IsRequired();
+                        });
+
+                    b.Navigation("Members");
                 });
 
             modelBuilder.Entity("Corefinity.Domain.Documents.Document", b =>

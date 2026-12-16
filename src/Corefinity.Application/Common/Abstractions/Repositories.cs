@@ -1,5 +1,6 @@
 using Corefinity.Domain.Audit;
 using Corefinity.Domain.Common;
+using Corefinity.Domain.Conflicts;
 using Corefinity.Domain.Documents;
 using Corefinity.Domain.EngineeringEntities;
 using Corefinity.Domain.Observations;
@@ -82,4 +83,27 @@ public interface IInterpretationRepository
     Task<IReadOnlyList<Interpretation>> ListForAttributeAsync(ProjectId projectId, string normalizedTag, AttributeKey attributeKey, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<Interpretation>> ListByProjectAsync(ProjectId projectId, CancellationToken cancellationToken);
+}
+
+public interface IConflictRepository
+{
+    void AddRange(IEnumerable<Conflict> conflicts);
+
+    /// <summary>Tracked.</summary>
+    Task<Conflict?> FindAsync(ConflictId id, CancellationToken cancellationToken);
+
+    /// <summary>Tracked: the open conflicts of a project.</summary>
+    Task<IReadOnlyList<Conflict>> ListOpenAsync(ProjectId projectId, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<Conflict>> ListByProjectAsync(ProjectId projectId, CancellationToken cancellationToken);
+}
+
+public interface IEngineeringEntityRepository
+{
+    void Add(EngineeringEntity entity);
+
+    /// <summary>Tracked.</summary>
+    Task<EngineeringEntity?> FindByTagAsync(ProjectId projectId, string normalizedTag, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<EngineeringEntity>> ListByProjectAsync(ProjectId projectId, CancellationToken cancellationToken);
 }

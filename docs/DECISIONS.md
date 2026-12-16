@@ -192,6 +192,23 @@ with provenance, and never updates approved data. Decisions:
 - Processing status (§9 "validation or processing status") is recorded on receipt (`ContractImport.Status`), not
   self-declared inside the package: a producer cannot vouch for its own validity.
 
+## D-025 Conflicts and review rules — Proposed (M5)
+- **Detection** runs on every accepted import, over all attribute keys (the "selected fields" of §16 are, for now,
+  every attribute a package reports; a configurable list can narrow it later without code changes to the rule).
+  A conflict exists when the live interpretations (Proposed or Accepted) of one (tag, attribute) state two or more
+  distinct values. Values compare exactly, units included, never converted (D-020). At most one open conflict per
+  (tag, attribute); new competing values join it.
+- **Confirm** (accept) a value: it becomes Accepted, proposals with the same value are accepted with it, live
+  proposals with other values become Superseded (kept, with the reason), the open conflict is resolved
+  (`ValueConfirmed`), and the value is written to the `EngineeringEntity` (created on first confirmation, category
+  from the observations or "Unclassified"). This is the only path by which data reaches an entity.
+- **Reject** a value: it becomes Rejected. If fewer than two distinct live values remain, the conflict closes as
+  `RejectedToOneValue`; the remaining value is still only a proposal.
+- **Leave unresolved**: the engineer records a note; the conflict stays open.
+- Resolved conflicts are never reopened. A later disagreement (for example with an already confirmed value) opens a
+  new conflict, so history reads in order. Every action is audited with the values involved.
+- Missing values (an item that lacks an attribute other items have) are not conflicts; they are shown in M8.
+
 ---
 
 ## Open items carried from master context §18

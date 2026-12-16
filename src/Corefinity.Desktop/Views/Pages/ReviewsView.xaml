@@ -1,0 +1,66 @@
+<UserControl x:Class="Corefinity.Desktop.Views.Pages.ReviewsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:Corefinity.Desktop.ViewModels.Pages"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance Type=vm:ReviewsViewModel}">
+    <DockPanel>
+        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+            <TextBlock Text="Conflicts and reviews" Style="{StaticResource PageTitle}" />
+            <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap"
+                       Text="Different values for the same attribute of the same item. Every value and its source is kept; confirming one marks the others superseded, never deleted." />
+        </StackPanel>
+        <ContentControl DockPanel.Dock="Top" Content="{Binding}" ContentTemplate="{StaticResource PageMessages}" Focusable="False" />
+
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <DataGrid Grid.Row="0" ItemsSource="{Binding Conflicts}" SelectedItem="{Binding SelectedConflict}">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="80" />
+                    <DataGridTextColumn Header="Tag" Binding="{Binding EntityTag}" Width="90" />
+                    <DataGridTextColumn Header="Attribute" Binding="{Binding AttributeKey}" Width="140" />
+                    <DataGridTextColumn Header="Values" Binding="{Binding ValuesSummary}" Width="2*" />
+                    <DataGridTextColumn Header="Detected" Binding="{Binding DetectedAtUtc, Converter={StaticResource LocalTime}}" Width="130" />
+                    <DataGridTextColumn Header="Resolution" Binding="{Binding Resolution}" Width="140" />
+                    <DataGridTextColumn Header="Note" Binding="{Binding Note}" Width="2*" />
+                </DataGrid.Columns>
+            </DataGrid>
+            <TextBlock Grid.Row="0" Text="No conflicts. Values that disagree appear here after an observation package is imported." Style="{StaticResource Muted}"
+                       HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"
+                       Visibility="{Binding Conflicts.Count, Converter={StaticResource NullToVisibility}, ConverterParameter=invert, FallbackValue=Collapsed}" />
+
+            <TextBlock Grid.Row="1" Text="Competing values of the selected conflict" Style="{StaticResource SectionTitle}" Margin="0,12,0,6" />
+            <DataGrid Grid.Row="2" ItemsSource="{Binding SelectedConflict.Values}" SelectedItem="{Binding SelectedValue}">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="Value" Binding="{Binding Value}" Width="110" />
+                    <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="90" />
+                    <DataGridTextColumn Header="Sources" Binding="{Binding SourcesText}" Width="3*">
+                        <DataGridTextColumn.ElementStyle>
+                            <Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap" /></Style>
+                        </DataGridTextColumn.ElementStyle>
+                    </DataGridTextColumn>
+                    <DataGridTextColumn Header="Producer" Binding="{Binding Producer}" Width="*" />
+                    <DataGridTextColumn Header="Reviewed by" Binding="{Binding ReviewedBy}" Width="*" />
+                    <DataGridTextColumn Header="Review comment" Binding="{Binding ReviewComment}" Width="*" />
+                </DataGrid.Columns>
+            </DataGrid>
+
+            <DockPanel Grid.Row="3" Margin="0,8,0,0" IsEnabled="{Binding ProjectContext.HasProject}">
+                <TextBlock DockPanel.Dock="Left" Text="Comment / note:" VerticalAlignment="Center" Style="{StaticResource Muted}" Margin="0,0,6,0" />
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button Content="Confirm selected value" Command="{Binding AcceptCommand}" Style="{StaticResource PrimaryButton}" />
+                    <Button Content="Reject selected value" Command="{Binding RejectCommand}" />
+                    <Button Content="Leave unresolved (save note)" Command="{Binding AddNoteCommand}" />
+                </StackPanel>
+                <TextBox Text="{Binding Comment, UpdateSourceTrigger=PropertyChanged}" MaxLength="2000" VerticalContentAlignment="Center" Margin="0,0,8,0" />
+            </DockPanel>
+        </Grid>
+    </DockPanel>
+</UserControl>

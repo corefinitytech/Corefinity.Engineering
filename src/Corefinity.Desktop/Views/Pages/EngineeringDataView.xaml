@@ -20,43 +20,84 @@
             <TextBlock Text="{Binding ExportScope}" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="8,0,0,0" />
         </StackPanel>
 
-        <Grid>
-            <Grid.RowDefinitions>
-                <RowDefinition Height="3*" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="*" />
-            </Grid.RowDefinitions>
-            <DataGrid Grid.Row="0" ItemsSource="{Binding Interpretations}" SelectedItem="{Binding SelectedInterpretation}">
-                <DataGrid.Columns>
-                    <DataGridTextColumn Header="Tag" Binding="{Binding EntityTag}" Width="90" />
-                    <DataGridTextColumn Header="Attribute" Binding="{Binding AttributeKey}" Width="140" />
-                    <DataGridTextColumn Header="Proposed value" Binding="{Binding Value}" Width="130" />
-                    <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="90" />
-                    <DataGridTextColumn Header="Sources" Binding="{Binding Sources.Count}" Width="60" />
-                    <DataGridTextColumn Header="Producer" Binding="{Binding Producer}" Width="*" />
-                </DataGrid.Columns>
-            </DataGrid>
-            <TextBlock Grid.Row="0" Text="No interpretations yet. Import an observation package." Style="{StaticResource Muted}"
-                       HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"
-                       Visibility="{Binding Interpretations.Count, Converter={StaticResource NullToVisibility}, ConverterParameter=invert, FallbackValue=Collapsed}" />
-
-            <TextBlock Grid.Row="1" Text="Sources of the selected value" Style="{StaticResource SectionTitle}" Margin="0,12,0,6" />
-            <TextBox Grid.Row="2" Text="{Binding SelectedInterpretation.SourcesText, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap"
-                     MinHeight="60" MaxHeight="140" VerticalScrollBarVisibility="Auto" />
-
-            <TextBlock Grid.Row="3" Text="Imported packages (accepted and rejected)" Style="{StaticResource SectionTitle}" Margin="0,12,0,6" />
-            <DataGrid Grid.Row="4" ItemsSource="{Binding Imports}">
-                <DataGrid.Columns>
-                    <DataGridTextColumn Header="Imported" Binding="{Binding ImportedAtUtc, Converter={StaticResource LocalTime}}" Width="130" />
-                    <DataGridTextColumn Header="File" Binding="{Binding FileName}" Width="*" />
-                    <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="80" />
-                    <DataGridTextColumn Header="Producer" Binding="{Binding Producer}" Width="*" />
-                    <DataGridTextColumn Header="Items" Binding="{Binding ItemCount}" Width="50" />
-                    <DataGridTextColumn Header="Result" Binding="{Binding Message}" Width="3*" />
-                </DataGrid.Columns>
-            </DataGrid>
-        </Grid>
+        <TabControl>
+            <TabItem Header="Values">
+                <Grid Margin="0,8,0,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <DataGrid Grid.Row="0" ItemsSource="{Binding Interpretations}" SelectedItem="{Binding SelectedInterpretation}">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Tag" Binding="{Binding EntityTag}" Width="90" />
+                            <DataGridTextColumn Header="Attribute" Binding="{Binding AttributeKey}" Width="140" />
+                            <DataGridTextColumn Header="Value" Binding="{Binding Value}" Width="110" />
+                            <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="90" />
+                            <DataGridCheckBoxColumn Header="In conflict" Binding="{Binding InOpenConflict, Mode=OneWay}" Width="75" />
+                            <DataGridTextColumn Header="Sources" Binding="{Binding Sources.Count}" Width="60" />
+                            <DataGridTextColumn Header="Producer" Binding="{Binding Producer}" Width="*" />
+                            <DataGridTextColumn Header="Reviewed by" Binding="{Binding ReviewedBy}" Width="*" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                    <TextBlock Grid.Row="0" Text="No values yet. Import an observation package." Style="{StaticResource Muted}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"
+                               Visibility="{Binding Interpretations.Count, Converter={StaticResource NullToVisibility}, ConverterParameter=invert, FallbackValue=Collapsed}" />
+                    <TextBlock Grid.Row="1" Text="Sources of the selected value" Style="{StaticResource SectionTitle}" Margin="0,12,0,6" />
+                    <TextBox Grid.Row="2" Text="{Binding SelectedInterpretation.SourcesText, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap"
+                             MinHeight="60" MaxHeight="140" VerticalScrollBarVisibility="Auto" />
+                    <DockPanel Grid.Row="3" Margin="0,8,0,0">
+                        <TextBlock DockPanel.Dock="Left" Text="Review comment:" VerticalAlignment="Center" Style="{StaticResource Muted}" Margin="0,0,6,0" />
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <Button Content="Confirm value" Command="{Binding AcceptCommand}" Style="{StaticResource PrimaryButton}" />
+                            <Button Content="Reject value" Command="{Binding RejectCommand}" />
+                        </StackPanel>
+                        <TextBox Text="{Binding ReviewComment, UpdateSourceTrigger=PropertyChanged}" MaxLength="2000" VerticalContentAlignment="Center" Margin="0,0,8,0" />
+                    </DockPanel>
+                </Grid>
+            </TabItem>
+            <TabItem Header="Confirmed entities">
+                <Grid Margin="0,8,0,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <DataGrid Grid.Row="0" ItemsSource="{Binding Entities}" SelectedItem="{Binding SelectedEntity}">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Tag" Binding="{Binding Tag}" Width="90" />
+                            <DataGridTextColumn Header="Category" Binding="{Binding Category}" Width="150" />
+                            <DataGridTextColumn Header="Confirmed attributes" Binding="{Binding AttributesSummary}" Width="*" />
+                            <DataGridTextColumn Header="Updated" Binding="{Binding UpdatedAtUtc, Converter={StaticResource LocalTime}}" Width="130" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                    <TextBlock Grid.Row="0" Text="No confirmed values yet. Values reach this list only when an engineer confirms them." Style="{StaticResource Muted}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"
+                               Visibility="{Binding Entities.Count, Converter={StaticResource NullToVisibility}, ConverterParameter=invert, FallbackValue=Collapsed}" />
+                    <TextBlock Grid.Row="1" Text="Attributes of the selected entity, with provenance" Style="{StaticResource SectionTitle}" Margin="0,12,0,6" />
+                    <DataGrid Grid.Row="2" ItemsSource="{Binding SelectedEntity.Attributes}">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Attribute" Binding="{Binding Key}" Width="140" />
+                            <DataGridTextColumn Header="Value" Binding="{Binding Value}" Width="110" />
+                            <DataGridTextColumn Header="Confirmed" Binding="{Binding UpdatedAtUtc, Converter={StaticResource LocalTime}}" Width="130" />
+                            <DataGridTextColumn Header="Provenance" Binding="{Binding Provenance}" Width="*" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+            </TabItem>
+            <TabItem Header="Imported packages">
+                <DataGrid ItemsSource="{Binding Imports}" Margin="0,8,0,0">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Imported" Binding="{Binding ImportedAtUtc, Converter={StaticResource LocalTime}}" Width="130" />
+                        <DataGridTextColumn Header="File" Binding="{Binding FileName}" Width="*" />
+                        <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="80" />
+                        <DataGridTextColumn Header="Producer" Binding="{Binding Producer}" Width="*" />
+                        <DataGridTextColumn Header="Items" Binding="{Binding ItemCount}" Width="50" />
+                        <DataGridTextColumn Header="Result" Binding="{Binding Message}" Width="3*" />
+                    </DataGrid.Columns>
+                </DataGrid>
+            </TabItem>
+        </TabControl>
     </DockPanel>
 </UserControl>

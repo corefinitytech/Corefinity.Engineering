@@ -23,6 +23,8 @@ public static class ApplicationServiceCollectionExtensions
         services.TryAddScoped<IDocumentService, DocumentService>();
         services.TryAddScoped<IExtractionService, ExtractionService>();
         services.TryAddScoped<IObservationPackageService, ObservationPackageService>();
+        services.TryAddScoped<InterpretationViewBuilder>();
+        services.TryAddScoped<IReviewService, ReviewService>();
         return services;
     }
 }

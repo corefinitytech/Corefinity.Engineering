@@ -15,6 +15,7 @@
             <DataTemplate DataType="{x:Type pages:ProjectsViewModel}"><views:ProjectsView /></DataTemplate>
             <DataTemplate DataType="{x:Type pages:DocumentsViewModel}"><views:DocumentsView /></DataTemplate>
             <DataTemplate DataType="{x:Type pages:EngineeringDataViewModel}"><views:EngineeringDataView /></DataTemplate>
+            <DataTemplate DataType="{x:Type pages:ReviewsViewModel}"><views:ReviewsView /></DataTemplate>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

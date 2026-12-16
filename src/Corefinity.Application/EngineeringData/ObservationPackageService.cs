@@ -9,6 +9,7 @@ using Corefinity.Application.Common.Errors;
 using Corefinity.Contracts.Common;
 using Corefinity.Domain.Audit;
 using Corefinity.Domain.Common;
+using Corefinity.Domain.Conflicts;
 using Corefinity.Domain.Documents;
 using Corefinity.Domain.EngineeringEntities;
 using Corefinity.Domain.Observations;
@@ -41,6 +42,8 @@ internal sealed partial class ObservationPackageService(
     IContractImportRepository imports,
     IObservationRepository observations,
     IInterpretationRepository interpretations,
+    IConflictRepository conflicts,
+    InterpretationViewBuilder views,
     IJsonSchemaValidator schemaValidator,
     IAuditLog auditLog,
     IUnitOfWork unitOfWork,
@@ -204,7 +207,7 @@ internal sealed partial class ObservationPackageService(
                 Truncate($"Observation package '{displayName}' rejected with {errors.Count} error(s). First: {errors[0].Path}: {errors[0].Message}", AuditEvent.SummaryMaxLength)));
             await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
             LogRejected(logger, displayName, errors.Count);
-            return new ObservationImportOutcome(record.Id, ContractImportStatus.Rejected, 0, 0, [.. errors.Take(MaxReportedErrors)]);
+            return new ObservationImportOutcome(record.Id, ContractImportStatus.Rejected, 0, 0, [.. errors.Take(MaxReportedErrors)], 0);
         }
 
         var producerKind = package!.Producer.Kind switch
@@ -218,58 +221,32 @@ internal sealed partial class ObservationPackageService(
             .Select(g => Interpretation.Propose([.. g], producerKind, now))
             .ToList();
         var producerName = package.Producer.Version is null ? package.Producer.Name : $"{package.Producer.Name} {package.Producer.Version}";
-        var summary = $"{accepted.Count} observation(s) of {accepted.Select(o => o.NormalizedTag).Distinct().Count()} item(s), proposed as {proposed.Count} interpretation(s) for review.";
+        // New values may disagree with values already in the project, or with each other (M5).
+        var existing = await interpretations.ListByProjectAsync(projectId, cancellationToken).ConfigureAwait(false);
+        var openConflicts = await conflicts.ListOpenAsync(projectId, cancellationToken).ConfigureAwait(false);
+        var opened = ConflictDetector.Update([.. existing, .. proposed], openConflicts, now);
+
+        var summary = $"{accepted.Count} observation(s) of {accepted.Select(o => o.NormalizedTag).Distinct().Count()} item(s), proposed as {proposed.Count} interpretation(s) for review."
+            + (opened.Count > 0 ? $" {opened.Count} new conflict(s) detected." : string.Empty);
         record = ContractImport.Accepted(contractImportId, projectId, package.Header.ContractType, package.Header.SchemaVersion.ToString(),
             package.Header.PackageId, displayName, hash, now, currentUser.Name, producerKind, producerName, accepted.Count, summary);
 
         imports.Add(record);
         observations.AddRange(accepted);
         interpretations.AddRange(proposed);
+        conflicts.AddRange(opened);
         auditLog.Record(AuditEvent.Record(projectId, now, currentUser.Name, "contract.observation-package-accepted", "contract-import", record.Id.Value,
             Truncate($"Observation package '{displayName}' from {producerName} accepted: {summary}", AuditEvent.SummaryMaxLength)));
         await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         LogAccepted(logger, displayName, accepted.Count, proposed.Count);
-        return new ObservationImportOutcome(record.Id, ContractImportStatus.Accepted, accepted.Count, proposed.Count, []);
+        return new ObservationImportOutcome(record.Id, ContractImportStatus.Accepted, accepted.Count, proposed.Count, [], opened.Count);
     }
 
     public async Task<IReadOnlyList<ContractImportView>> ListImportsAsync(ProjectId projectId, CancellationToken cancellationToken) =>
         [.. (await imports.ListByProjectAsync(projectId, cancellationToken).ConfigureAwait(false)).Select(ContractImportView.From)];
 
-    public async Task<IReadOnlyList<InterpretationView>> ListInterpretationsAsync(ProjectId projectId, CancellationToken cancellationToken)
-    {
-        var list = await interpretations.ListByProjectAsync(projectId, cancellationToken).ConfigureAwait(false);
-        var observationList = await observations.GetManyAsync([.. list.SelectMany(i => i.ObservationIds).Distinct()], cancellationToken).ConfigureAwait(false);
-        var observationById = observationList.ToDictionary(o => o.Id);
-        var sources = (await sourceReferences.GetManyAsync([.. observationList.SelectMany(o => o.SourceReferenceIds).Distinct()], cancellationToken).ConfigureAwait(false))
-            .ToDictionary(s => s.Id);
-        var revisions = (await documents.ListByProjectAsync(projectId, cancellationToken).ConfigureAwait(false))
-            .SelectMany(d => d.Revisions.Select(r => (Revision: r, Document: d)))
-            .ToDictionary(x => x.Revision.Id);
-        var importList = await imports.ListByProjectAsync(projectId, cancellationToken).ConfigureAwait(false);
-        var producers = importList.ToDictionary(i => i.Id, i => i.ProducerName ?? i.FileName);
-
-        return
-        [
-            .. list
-                .OrderBy(i => i.NormalizedTag, StringComparer.Ordinal)
-                .ThenBy(i => i.AttributeKey.Value, StringComparer.Ordinal)
-                .ThenBy(i => i.CreatedAtUtc)
-                .Select(i =>
-                {
-                    var supporting = i.ObservationIds.Select(id => observationById[id]).ToList();
-                    var sourceViews = supporting
-                        .SelectMany(o => o.SourceReferenceIds)
-                        .Distinct()
-                        .Select(id => sources[id])
-                        .Select(s => new SourceView(s.Id, revisions[s.DocumentRevisionId].Document.Title, revisions[s.DocumentRevisionId].Revision.Number, s.Describe(), s.ExtractedText))
-                        .ToList();
-                    var producer = string.Join(", ", supporting.Select(o => producers.GetValueOrDefault(o.ContractImportId, "?")).Distinct());
-                    var confidence = supporting.Select(o => o.Confidence).Where(c => c is not null).Min();
-                    return new InterpretationView(i.Id, i.EntityTag.Value, i.NormalizedTag, i.AttributeKey.Value, i.ProposedValue.ToString(), i.Status,
-                        producer, i.CreatedAtUtc, i.ReviewedBy, i.ReviewedAtUtc, i.ReviewComment, confidence, sourceViews);
-                }),
-        ];
-    }
+    public Task<IReadOnlyList<InterpretationView>> ListInterpretationsAsync(ProjectId projectId, CancellationToken cancellationToken) =>
+        views.ListAsync(projectId, cancellationToken);
 
     private async Task<List<Observation>> BuildObservationsAsync(
         ProjectId projectId, ObservationPackage package, ContractImportId importId, DateTimeOffset now,

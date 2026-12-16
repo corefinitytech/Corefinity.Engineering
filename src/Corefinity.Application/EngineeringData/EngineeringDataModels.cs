@@ -13,7 +13,8 @@ public sealed record ObservationImportOutcome(
     ContractImportStatus Status,
     int ObservationCount,
     int InterpretationCount,
-    IReadOnlyList<ContractValidationError> Errors);
+    IReadOnlyList<ContractValidationError> Errors,
+    int NewConflictCount);
 
 public sealed record ContractImportView(
     ContractImportId Id,
@@ -57,8 +58,11 @@ public sealed record InterpretationView(
     DateTimeOffset? ReviewedAtUtc,
     string? ReviewComment,
     decimal? Confidence,
-    IReadOnlyList<SourceView> Sources)
+    IReadOnlyList<SourceView> Sources,
+    ConflictId? OpenConflictId)
 {
+    public bool InOpenConflict => OpenConflictId is not null;
+
     public string SourcesText => string.Join(Environment.NewLine, Sources);
 }
 

@@ -99,6 +99,25 @@ Limitations: one contract family pair; no automatic AI call (by design, §9). In
 reviewable (M5). Attribute keys are whatever the producer chose; there is no per-customer attribute catalogue yet,
 so "airflow" and "supply-airflow" are different keys until one exists.
 
-## Milestones 5–8
+## Milestone 5 — Conflicts and review ✅ (2026-12-16)
+
+Delivered:
+- Domain: `Conflict` (open/resolved, competing interpretations, resolution, note) and `ConflictDetector` (D-025).
+  Migration `AddConflicts`.
+- Application: conflicts detected on every accepted import; `IReviewService` — confirm a value (supersedes the
+  others, resolves the conflict, writes the entity attribute), reject a value, leave a conflict unresolved with a
+  note, list conflicts with full provenance, list confirmed entities with the accepted value behind each attribute.
+  Every action audited.
+- Desktop: "Conflicts and Reviews" page (competing values side by side with sources; confirm / reject / note,
+  confirmation dialog before a value is set); "Engineering Data" gains review buttons and a "Confirmed entities"
+  tab with provenance.
+- Tests: conflict rules (units not converted, rejected values ignored, membership, finality) and review workflows on
+  the sample documents (detect, confirm, reject, note, agreeing proposals, new disagreement after confirmation).
+
+Limitations: no per-customer list of fields to compare (all keys are compared); no tolerance for numbers
+(5000 and 5000.5 conflict); missing values are not yet reported (M8). Single user: the reviewer is the Windows
+account.
+
+## Milestones 6–8
 AI contracts and engineering data, conflicts and review, Revit integration,
 operations, demonstration and hardening. See master context §16.

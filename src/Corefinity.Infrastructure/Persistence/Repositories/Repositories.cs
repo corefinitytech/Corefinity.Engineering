@@ -1,6 +1,7 @@
 using Corefinity.Application.Common.Abstractions;
 using Corefinity.Domain.Audit;
 using Corefinity.Domain.Common;
+using Corefinity.Domain.Conflicts;
 using Corefinity.Domain.Documents;
 using Corefinity.Domain.EngineeringEntities;
 using Corefinity.Domain.Observations;
@@ -137,4 +138,29 @@ internal sealed class InterpretationRepository(CorefinityDbContext context) : II
             .Where(i => i.ProjectId == projectId)
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
+}
+
+internal sealed class ConflictRepository(CorefinityDbContext context) : IConflictRepository
+{
+    public void AddRange(IEnumerable<Conflict> conflicts) => context.Conflicts.AddRange(conflicts);
+
+    public Task<Conflict?> FindAsync(ConflictId id, CancellationToken cancellationToken) =>
+        context.Conflicts.SingleOrDefaultAsync(c => c.Id == id, cancellationToken);
+
+    public async Task<IReadOnlyList<Conflict>> ListOpenAsync(ProjectId projectId, CancellationToken cancellationToken) =>
+        await context.Conflicts.Where(c => c.ProjectId == projectId && c.Status == ConflictStatus.Open).ToListAsync(cancellationToken).ConfigureAwait(false);
+
+    public async Task<IReadOnlyList<Conflict>> ListByProjectAsync(ProjectId projectId, CancellationToken cancellationToken) =>
+        await context.Conflicts.AsNoTracking().Where(c => c.ProjectId == projectId).ToListAsync(cancellationToken).ConfigureAwait(false);
+}
+
+internal sealed class EngineeringEntityRepository(CorefinityDbContext context) : IEngineeringEntityRepository
+{
+    public void Add(EngineeringEntity entity) => context.EngineeringEntities.Add(entity);
+
+    public Task<EngineeringEntity?> FindByTagAsync(ProjectId projectId, string normalizedTag, CancellationToken cancellationToken) =>
+        context.EngineeringEntities.SingleOrDefaultAsync(e => e.ProjectId == projectId && e.NormalizedTag == normalizedTag, cancellationToken);
+
+    public async Task<IReadOnlyList<EngineeringEntity>> ListByProjectAsync(ProjectId projectId, CancellationToken cancellationToken) =>
+        await context.EngineeringEntities.AsNoTracking().Where(e => e.ProjectId == projectId).ToListAsync(cancellationToken).ConfigureAwait(false);
 }

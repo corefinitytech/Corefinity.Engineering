@@ -1,5 +1,6 @@
 using Corefinity.Domain.Audit;
 using Corefinity.Domain.Common;
+using Corefinity.Domain.Conflicts;
 using Corefinity.Domain.Documents;
 using Corefinity.Domain.EngineeringEntities;
 using Corefinity.Domain.Observations;
@@ -36,6 +37,8 @@ public sealed class CorefinityDbContext(DbContextOptions<CorefinityDbContext> op
     public DbSet<Observation> Observations => Set<Observation>();
 
     public DbSet<Interpretation> Interpretations => Set<Interpretation>();
+
+    public DbSet<Conflict> Conflicts => Set<Conflict>();
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
