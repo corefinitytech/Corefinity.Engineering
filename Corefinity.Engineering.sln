@@ -39,6 +39,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Corefinity.SampleGenerator"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Corefinity.DocumentProcessing.Tests", "tests\Corefinity.DocumentProcessing.Tests\Corefinity.DocumentProcessing.Tests.csproj", "{728C2418-BF41-41F4-BD66-768C3EFE386A}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Corefinity.OperationEngine.Tests", "tests\Corefinity.OperationEngine.Tests\Corefinity.OperationEngine.Tests.csproj", "{3CB3921A-88C3-4768-A92D-CA695B786CAD}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -229,6 +231,18 @@ Global
 		{728C2418-BF41-41F4-BD66-768C3EFE386A}.Release|x64.Build.0 = Release|Any CPU
 		{728C2418-BF41-41F4-BD66-768C3EFE386A}.Release|x86.ActiveCfg = Release|Any CPU
 		{728C2418-BF41-41F4-BD66-768C3EFE386A}.Release|x86.Build.0 = Release|Any CPU
+		{3CB3921A-88C3-4768-A92D-CA695B786CAD}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{3CB3921A-88C3-4768-A92D-CA695B786CAD}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{3CB3921A-88C3-4768-A92D-CA695B786CAD}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{3CB3921A-88C3-4768-A92D-CA695B786CAD}.Debug|x64.Build.0 = Debug|Any CPU
+		{3CB3921A-88C3-4768-A92D-CA695B786CAD}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{3CB3921A-88C3-4768-A92D-CA695B786CAD}.Debug|x86.Build.0 = Debug|Any CPU
+		{3CB3921A-88C3-4768-A92D-CA695B786CAD}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{3CB3921A-88C3-4768-A92D-CA695B786CAD}.Release|Any CPU.Build.0 = Release|Any CPU
+		{3CB3921A-88C3-4768-A92D-CA695B786CAD}.Release|x64.ActiveCfg = Release|Any CPU
+		{3CB3921A-88C3-4768-A92D-CA695B786CAD}.Release|x64.Build.0 = Release|Any CPU
+		{3CB3921A-88C3-4768-A92D-CA695B786CAD}.Release|x86.ActiveCfg = Release|Any CPU
+		{3CB3921A-88C3-4768-A92D-CA695B786CAD}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -249,5 +263,6 @@ Global
 		{03FB5AA9-54AD-4D42-A443-0E167D496738} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{985061C8-F85E-414C-9B6F-A034920D9D3B} = {07C2787E-EAC7-C090-1BA3-A61EC2A24D84}
 		{728C2418-BF41-41F4-BD66-768C3EFE386A} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
+		{3CB3921A-88C3-4768-A92D-CA695B786CAD} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 	EndGlobalSection
 EndGlobal

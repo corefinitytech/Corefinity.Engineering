@@ -1,0 +1,263 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:corefinity:schema:revit-model-snapshot:1.0",
+  "title": "Corefinity Revit model snapshot 1.0",
+  "description": "Revit to desktop: the model's identity and the elements read for a snapshot request. Evidence of model state at one moment.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "header",
+    "requestId",
+    "host",
+    "model",
+    "categories",
+    "elements"
+  ],
+  "properties": {
+    "header": {
+      "$ref": "#/$defs/header"
+    },
+    "requestId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "host": {
+      "$ref": "#/$defs/host"
+    },
+    "model": {
+      "$ref": "#/$defs/model"
+    },
+    "categories": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 50,
+      "items": {
+        "type": "string",
+        "pattern": "^OST_[A-Za-z0-9_]+$",
+        "maxLength": 100
+      }
+    },
+    "elements": {
+      "type": "array",
+      "maxItems": 20000,
+      "items": {
+        "$ref": "#/$defs/element"
+      }
+    }
+  },
+  "$defs": {
+    "header": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contractType",
+        "schemaVersion",
+        "packageId",
+        "projectId",
+        "createdAtUtc"
+      ],
+      "properties": {
+        "contractType": {
+          "const": "corefinity.revit-model-snapshot"
+        },
+        "schemaVersion": {
+          "type": "string",
+          "pattern": "^1\\.0$"
+        },
+        "packageId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "projectId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "createdAtUtc": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "(Z|[+-]00:00)$"
+        }
+      }
+    },
+    "host": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "versionNumber",
+        "versionBuild",
+        "subVersionNumber",
+        "addinVersion"
+      ],
+      "properties": {
+        "versionNumber": {
+          "type": "string",
+          "maxLength": 50
+        },
+        "versionBuild": {
+          "type": "string",
+          "maxLength": 50
+        },
+        "subVersionNumber": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 50
+        },
+        "addinVersion": {
+          "type": "string",
+          "maxLength": 50
+        }
+      }
+    },
+    "model": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "documentCreationGuid",
+        "title",
+        "pathName",
+        "isWorkshared",
+        "versionGuid",
+        "numberOfSaves"
+      ],
+      "properties": {
+        "documentCreationGuid": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Revit Document.CreationGUID."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 260
+        },
+        "pathName": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 1024
+        },
+        "isWorkshared": {
+          "type": "boolean"
+        },
+        "versionGuid": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "numberOfSaves": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        }
+      }
+    },
+    "element": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "uniqueId",
+        "elementId",
+        "category",
+        "familyName",
+        "typeName",
+        "mark",
+        "parameters"
+      ],
+      "properties": {
+        "uniqueId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Unique within this model document only."
+        },
+        "elementId": {
+          "type": "integer"
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "familyName": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 256
+        },
+        "typeName": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 256
+        },
+        "mark": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 256
+        },
+        "parameters": {
+          "type": "array",
+          "maxItems": 2000,
+          "items": {
+            "$ref": "#/$defs/parameter"
+          }
+        }
+      }
+    },
+    "parameter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "storage",
+        "value",
+        "isReadOnly",
+        "isShared",
+        "isBuiltIn"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "storage": {
+          "enum": [
+            "none",
+            "text",
+            "whole-number",
+            "number",
+            "element-reference"
+          ]
+        },
+        "value": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 4000
+        },
+        "isReadOnly": {
+          "type": "boolean"
+        },
+        "isShared": {
+          "type": "boolean"
+        },
+        "isBuiltIn": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

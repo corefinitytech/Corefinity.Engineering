@@ -39,6 +39,7 @@ public sealed class TestHost : IAsyncDisposable
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["Corefinity:Storage:RootPath"] = root,
+            ["Corefinity:Exchange:RootPath"] = Path.Combine(root, "exchange"),
         }).Build();
 
         var clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 15, 9, 0, 0, TimeSpan.Zero));

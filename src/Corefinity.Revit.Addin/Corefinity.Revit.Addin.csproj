@@ -47,6 +47,17 @@
     </Reference>
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- UseWPF removes System.IO from the implicit usings; the add-in needs it for the exchange folder. -->
+    <Using Include="System.IO" />
+    <!-- RevitAPIUI and Windows Forms both define TaskDialog; the add-in always means Revit's. -->
+    <Using Include="Autodesk.Revit.UI.TaskDialog" Alias="TaskDialog" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="Manifest\Corefinity.addin" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <Target Name="CorefinityVerifyRevitApi" BeforeTargets="ResolveAssemblyReferences">
     <Error Condition="!Exists('$(RevitApiPath)\RevitAPI.dll') Or !Exists('$(RevitApiPath)\RevitAPIUI.dll')"
            Code="CFREVIT001"

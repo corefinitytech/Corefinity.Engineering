@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:corefinity:schema:revit-snapshot-request:1.0",
+  "title": "Corefinity Revit snapshot request 1.0",
+  "description": "Desktop to Revit: export the active model's identity and the elements of these categories. Read-only in Revit.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "header",
+    "categories"
+  ],
+  "properties": {
+    "header": {
+      "$ref": "#/$defs/header"
+    },
+    "categories": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 50,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^OST_[A-Za-z0-9_]+$",
+        "maxLength": 100
+      },
+      "description": "Revit BuiltInCategory names, for example OST_MechanicalEquipment."
+    }
+  },
+  "$defs": {
+    "header": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contractType",
+        "schemaVersion",
+        "packageId",
+        "projectId",
+        "createdAtUtc"
+      ],
+      "properties": {
+        "contractType": {
+          "const": "corefinity.revit-snapshot-request"
+        },
+        "schemaVersion": {
+          "type": "string",
+          "pattern": "^1\\.0$"
+        },
+        "packageId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "projectId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "createdAtUtc": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "(Z|[+-]00:00)$"
+        }
+      }
+    }
+  }
+}

@@ -262,6 +262,241 @@ namespace Corefinity.Infrastructure.Persistence.Migrations
                     b.ToTable("EngineeringEntities", (string)null);
                 });
 
+            modelBuilder.Entity("Corefinity.Domain.Models.ModelReference", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("ElementId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ElementUniqueId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("EngineeringEntityId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("LastCheckedAtUtc")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("LastCheckedSnapshotId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("LinkedAtUtc")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("LinkedBy")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("MatchMethod")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("RevitModelId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long?>("UnlinkedAtUtc")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("UnlinkedBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EngineeringEntityId");
+
+                    b.HasIndex("LastCheckedSnapshotId");
+
+                    b.HasIndex("ProjectId");
+
+                    b.HasIndex("RevitModelId", "ElementUniqueId")
+                        .IsUnique()
+                        .HasFilter("\"Status\" <> 'Unlinked'");
+
+                    b.HasIndex("RevitModelId", "EngineeringEntityId")
+                        .IsUnique()
+                        .HasFilter("\"Status\" <> 'Unlinked'");
+
+                    b.ToTable("ModelReferences", (string)null);
+                });
+
+            modelBuilder.Entity("Corefinity.Domain.Models.ModelSnapshot", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("CapturedAtUtc")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Categories")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ContentHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT")
+                        .IsFixedLength();
+
+                    b.Property<int>("ElementCount")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("HostVersion")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("ImportedAtUtc")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ImportedBy")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsWorkshared")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ModelPathName")
+                        .HasMaxLength(1024)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ModelTitle")
+                        .IsRequired()
+                        .HasMaxLength(260)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("NumberOfSaves")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("PackageId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("RevitModelId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("VersionGuid")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RevitModelId");
+
+                    b.HasIndex("ProjectId", "PackageId")
+                        .IsUnique();
+
+                    b.ToTable("ModelSnapshots", (string)null);
+                });
+
+            modelBuilder.Entity("Corefinity.Domain.Models.RevitModel", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("DocumentCreationGuid")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsWorkshared")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("LatestNumberOfSaves")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long?>("LatestSnapshotAtUtc")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid?>("LatestSnapshotId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("LatestVersionGuid")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PathName")
+                        .HasMaxLength(1024)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("RegisteredAtUtc")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(260)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProjectId", "DocumentCreationGuid")
+                        .IsUnique();
+
+                    b.ToTable("RevitModels", (string)null);
+                });
+
+            modelBuilder.Entity("Corefinity.Domain.Models.SnapshotElement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("ElementId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("FamilyName")
+                        .HasMaxLength(256)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Mark")
+                        .HasMaxLength(256)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ModelSnapshotId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("NormalizedMark")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("TypeName")
+                        .HasMaxLength(256)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("UniqueId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ModelSnapshotId", "UniqueId")
+                        .IsUnique();
+
+                    b.ToTable("SnapshotElements", (string)null);
+                });
+
             modelBuilder.Entity("Corefinity.Domain.Observations.ContractImport", b =>
                 {
                     b.Property<Guid>("Id")
@@ -741,6 +976,106 @@ namespace Corefinity.Infrastructure.Persistence.Migrations
                     b.Navigation("Attributes");
                 });
 
+            modelBuilder.Entity("Corefinity.Domain.Models.ModelReference", b =>
+                {
+                    b.HasOne("Corefinity.Domain.EngineeringEntities.EngineeringEntity", null)
+                        .WithMany()
+                        .HasForeignKey("EngineeringEntityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Corefinity.Domain.Models.ModelSnapshot", null)
+                        .WithMany()
+                        .HasForeignKey("LastCheckedSnapshotId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Corefinity.Domain.Projects.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Corefinity.Domain.Models.RevitModel", null)
+                        .WithMany()
+                        .HasForeignKey("RevitModelId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Corefinity.Domain.Models.ModelSnapshot", b =>
+                {
+                    b.HasOne("Corefinity.Domain.Projects.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Corefinity.Domain.Models.RevitModel", null)
+                        .WithMany()
+                        .HasForeignKey("RevitModelId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Corefinity.Domain.Models.RevitModel", b =>
+                {
+                    b.HasOne("Corefinity.Domain.Projects.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Corefinity.Domain.Models.SnapshotElement", b =>
+                {
+                    b.HasOne("Corefinity.Domain.Models.ModelSnapshot", null)
+                        .WithMany("Elements")
+                        .HasForeignKey("ModelSnapshotId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.OwnsMany("Corefinity.Domain.Models.SnapshotParameter", "Parameters", b1 =>
+                        {
+                            b1.Property<Guid>("SnapshotElementId")
+                                .HasColumnType("TEXT");
+
+                            b1.Property<string>("Name")
+                                .HasMaxLength(256)
+                                .HasColumnType("TEXT");
+
+                            b1.Property<bool>("IsAmbiguous")
+                                .HasColumnType("INTEGER");
+
+                            b1.Property<bool>("IsBuiltIn")
+                                .HasColumnType("INTEGER");
+
+                            b1.Property<bool>("IsReadOnly")
+                                .HasColumnType("INTEGER");
+
+                            b1.Property<bool>("IsShared")
+                                .HasColumnType("INTEGER");
+
+                            b1.Property<string>("Storage")
+                                .IsRequired()
+                                .HasMaxLength(32)
+                                .HasColumnType("TEXT");
+
+                            b1.Property<string>("Value")
+                                .HasMaxLength(4000)
+                                .HasColumnType("TEXT");
+
+                            b1.HasKey("SnapshotElementId", "Name");
+
+                            b1.ToTable("SnapshotParameters", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("SnapshotElementId");
+                        });
+
+                    b.Navigation("Parameters");
+                });
+
             modelBuilder.Entity("Corefinity.Domain.Observations.ContractImport", b =>
                 {
                     b.HasOne("Corefinity.Domain.Projects.Project", null)
@@ -926,6 +1261,11 @@ namespace Corefinity.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Corefinity.Domain.Documents.Document", b =>
                 {
                     b.Navigation("Revisions");
+                });
+
+            modelBuilder.Entity("Corefinity.Domain.Models.ModelSnapshot", b =>
+                {
+                    b.Navigation("Elements");
                 });
 #pragma warning restore 612, 618
         }

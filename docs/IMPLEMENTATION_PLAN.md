@@ -118,6 +118,25 @@ Limitations: no per-customer list of fields to compare (all keys are compared); 
 (5000 and 5000.5 conflict); missing values are not yet reported (M8). Single user: the reviewer is the Windows
 account.
 
-## Milestones 6–8
-AI contracts and engineering data, conflicts and review, Revit integration,
-operations, demonstration and hardening. See master context §16.
+## Milestone 6 — Revit integration ✅ (2026-12-16; not yet run inside Revit)
+
+Delivered:
+- Contracts: Revit exchange records and four JSON Schemas (`schemas/revit`), `RevitExchangeFolder` (atomic writes),
+  `OperationPreconditions` (pure §12 checks shared with M7). Contracts embeds the Revit schemas.
+- Add-in (`Corefinity.Revit.sln`): `CorefinityApplication` (ribbon tab "Corefinity": *Process requests*, *Model
+  identity*), exchange watcher → `ExternalEvent` → `ExchangeProcessor` on the API thread, `ModelIdentityReader`,
+  `SnapshotReader` (read-only, no transaction), `.addin` manifest and `tools/Install-RevitAddin.ps1`. Compiled against
+  the installed Revit 2026.0 `RevitAPI.dll`/`RevitAPIUI.dll`, which confirms every API member used exists.
+- Domain: `RevitModel`, `ModelSnapshot`/`SnapshotElement`/`SnapshotParameter`, `ModelReference`. Migration
+  `AddRevitModels`.
+- OperationEngine: `ElementMatcher`. Application: `IRevitIntegrationService` (request snapshot, receive responses,
+  list models/elements/links, link suggested, link manually, unlink), `IRevitExchange`.
+- Desktop: "Revit Model" page.
+- Tests: preconditions, exchange helpers and schemas (Contracts.Tests), model/snapshot/link rules (Domain.Tests),
+  matcher (new OperationEngine.Tests), workflows with a simulated add-in writing real packages (Infrastructure.Tests).
+
+Limitations: the add-in has not been loaded in Revit; the folder watcher, ribbon, snapshot reader and transaction code
+are verified only by compilation. Snapshots read instance parameters of the requested categories only.
+
+## Milestones 7–8
+Operations, demonstration and hardening. See master context §16.

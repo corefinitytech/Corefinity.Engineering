@@ -1,6 +1,6 @@
 # Revit Integration
 
-*Status: boundary only. No Revit code exists and nothing has been tested inside Revit.*
+*Status: add-in written and compiled against the installed Revit 2026.0 API (M6). It has **not** been run inside Revit yet.*
 
 ## Target
 
@@ -59,3 +59,38 @@ requests from modeless UI or the desktop; all changes inside checked transaction
 every operation; read-back after every change; model identity = project + model + document identity + element
 `UniqueId` (a `UniqueId` is only unique within its document). Communication starts as versioned JSON packages in the
 project workspace.
+
+## What the add-in does (M6)
+
+| Piece | Where | Thread |
+|---|---|---|
+| `CorefinityApplication` (`IExternalApplication`) | Creates the ribbon tab *Corefinity* and the `ExternalEvent`, starts the watcher. | Revit start-up |
+| `ExchangeWatcher` | `FileSystemWatcher` on `to-revit\*.json`. Its only action is `ExternalEvent.Raise()`. | Watcher thread, no API calls |
+| `ExchangeEventHandler` → `ExchangeProcessor` | Handles each request oldest first, writes the answer to `from-revit`, moves the request to `to-revit\processed`. | API thread |
+| *Process requests* button (`ProcessRequestsCommand`) | Same processing on demand, then a summary dialog. | API thread |
+| *Model identity* button (`ShowModelIdentityCommand`) | Shows the identity values Corefinity records. Read-only. | API thread |
+| `SnapshotReader` | `FilteredElementCollector` per requested `BuiltInCategory`, instances only; Mark from `ALL_MODEL_MARK`; family and type from the element type; all instance parameters. No transaction. At most 20 000 elements. | API thread |
+
+Snapshot requests apply to the **active** document. Operation packages (M7) apply only to the open project document
+whose `CreationGUID` matches the package; otherwise they are rejected, not queued.
+
+## Installing for testing
+
+```powershell
+.\tools\Install-RevitAddin.ps1             # builds Corefinity.Revit.sln, installs for the current user
+.\tools\Install-RevitAddin.ps1 -Uninstall
+```
+
+It writes only to `%APPDATA%\Autodesk\Revit\Addins\2026` (manifest `Corefinity.addin` and folder `Corefinity`).
+The add-in logs to `%LOCALAPPDATA%\Corefinity\Engineering\Logs\revit-addin-*.log`.
+
+## Manual test in Revit (to do; not yet performed)
+
+1. Close Revit, run the install script, start Revit and load the add-in when asked.
+2. Open a test model with at least one Mechanical Equipment instance whose Mark equals a confirmed entity tag
+   (for the demo data: `AHU-01`) and a text project/shared parameter on it (for example `CF_Airflow`).
+3. *Corefinity > Model identity* shows the creation GUID.
+4. In the desktop app, Revit Model page: *Request snapshot from Revit*. Within a second or two Revit should answer;
+   press *Receive from Revit*. The model and its elements appear.
+5. *Link all suggested*. AHU-01 is linked.
+6. Check the add-in log for errors.

@@ -97,6 +97,15 @@ Nothing in an imported package creates or changes an `EngineeringEntity`.
 Competing interpretations are in `ConflictInterpretations`. A filtered unique index allows one open conflict per
 (project, tag, attribute). Conflicts never delete or change the interpretations they group.
 
+### RevitModel, ModelSnapshot, ModelReference (M6, D-026)
+`RevitModels`: project, `DocumentCreationGuid` (unique per project), title, path, workshared, latest snapshot and its
+version fingerprint. `ModelSnapshots` (immutable): package id (unique per project), content hash, capture and import
+times, Revit build, model identity at capture, categories, element count. `SnapshotElements`: `UniqueId` (unique per
+snapshot), `ElementId`, category, family, type, Mark and normalized Mark. `SnapshotParameters`: name, storage, value,
+read-only, shared, built-in, ambiguous. `ModelReferences`: entity, model, element `UniqueId`, last `ElementId`, match
+method (`MarkEqualsTag`/`Manual`), status (`Active`/`Missing`/`Unlinked`), who linked or unlinked and when, and the
+last snapshot it was checked against.
+
 ## Persistence mapping
 
 - EF Core 10 + SQLite (`Corefinity.Infrastructure/Persistence`). Configurations in `Persistence/Configurations`.

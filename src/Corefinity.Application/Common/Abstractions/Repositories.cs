@@ -3,6 +3,7 @@ using Corefinity.Domain.Common;
 using Corefinity.Domain.Conflicts;
 using Corefinity.Domain.Documents;
 using Corefinity.Domain.EngineeringEntities;
+using Corefinity.Domain.Models;
 using Corefinity.Domain.Observations;
 using Corefinity.Domain.Projects;
 using Corefinity.Domain.Sources;
@@ -106,4 +107,42 @@ public interface IEngineeringEntityRepository
     Task<EngineeringEntity?> FindByTagAsync(ProjectId projectId, string normalizedTag, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<EngineeringEntity>> ListByProjectAsync(ProjectId projectId, CancellationToken cancellationToken);
+}
+
+public interface IRevitModelRepository
+{
+    void Add(RevitModel model);
+
+    void Remove(RevitModel model);
+
+    /// <summary>Tracked.</summary>
+    Task<RevitModel?> FindAsync(RevitModelId id, CancellationToken cancellationToken);
+
+    /// <summary>Tracked.</summary>
+    Task<RevitModel?> FindByCreationGuidAsync(ProjectId projectId, Guid documentCreationGuid, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<RevitModel>> ListByProjectAsync(ProjectId projectId, CancellationToken cancellationToken);
+}
+
+public interface IModelSnapshotRepository
+{
+    void Add(ModelSnapshot snapshot);
+
+    Task<bool> PackageExistsAsync(ProjectId projectId, Guid packageId, CancellationToken cancellationToken);
+
+    /// <summary>With elements and parameters; not tracked.</summary>
+    Task<ModelSnapshot?> GetAsync(ModelSnapshotId id, CancellationToken cancellationToken);
+}
+
+public interface IModelReferenceRepository
+{
+    void Add(ModelReference reference);
+
+    /// <summary>Tracked.</summary>
+    Task<ModelReference?> FindAsync(ModelReferenceId id, CancellationToken cancellationToken);
+
+    /// <summary>Tracked: links that are not removed, for one model.</summary>
+    Task<IReadOnlyList<ModelReference>> ListLinkedAsync(RevitModelId modelId, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<ModelReference>> ListByProjectAsync(ProjectId projectId, CancellationToken cancellationToken);
 }

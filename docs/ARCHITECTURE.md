@@ -1,6 +1,6 @@
 # Architecture
 
-*Reflects the code as of Milestone 2. Intended future structure is marked as such.*
+*Reflects the code as of Milestone 6. Intended future structure is marked as such.*
 
 ## Style
 
@@ -12,15 +12,15 @@ infrastructure, no plugin framework (master context §4.8).
 
 | Project | TFM | Responsibility | Contents today |
 |---|---|---|---|
-| `Corefinity.Domain` | `net10.0` | Engineering information model and invariants. Framework-free. | Projects, documents/revisions, source references, engineering entities (see DATA_MODEL.md). |
-| `Corefinity.Contracts` | `net10.0` | Stable, versioned integration contracts shared with the Revit add-in and file packages. Framework-free. | `ContractHeader`, `ContractSchemaVersion`, `ContractHeaderValidator`, `ContractJson` (strict serializer settings). |
+| `Corefinity.Domain` | `net10.0` | Engineering information model and invariants. Framework-free. | Projects, documents/revisions, source references, engineering entities, observations, interpretations, conflicts, Revit models, snapshots and model references (see DATA_MODEL.md). |
+| `Corefinity.Contracts` | `net10.0;net8.0` | Stable, versioned integration contracts shared with the Revit add-in and file packages. Framework-free. | `ContractHeader`, `ContractSchemaVersion`, `ContractHeaderValidator`, `ContractJson`; Revit exchange contracts, `OperationPreconditions`, `RevitExchangeFolder`, embedded `schemas/revit`. |
 | `Corefinity.AI.Contracts` | `net10.0` | AI request/response contracts and their validation. | `ExtractionRequest`, `ObservationPackage`, contract type constants, embedded JSON Schemas (`schemas/`). |
-| `Corefinity.Application` | `net10.0` | Use cases and the abstractions infrastructure must implement. | `ILocalDataLocation`, `IApplicationEnvironmentService`, `AddCorefinityApplication()`. |
-| `Corefinity.OperationEngine` | `net10.0` | Operation planning, preconditions, approval rules, reconciliation. No Autodesk API. | Empty (M7). |
+| `Corefinity.Application` | `net10.0` | Use cases and the abstractions infrastructure must implement. | Project, document, extraction, observation-package, review and Revit-integration services; repository and exchange-folder abstractions. |
+| `Corefinity.OperationEngine` | `net10.0` | Operation planning, preconditions, approval rules, reconciliation. No Autodesk API. | `ElementMatcher` (Mark = tag suggestions). Operation planning arrives in M7. |
 | `Corefinity.DocumentProcessing` | `net10.0` | One adapter per input format, returning extraction results with provenance. | CSV (in-house), XLSX and DOCX (OpenXml SDK) adapters implementing `Contracts.Extraction.IDocumentExtractor`. |
-| `Corefinity.Infrastructure` | `net10.0` | Persistence, file storage, configuration binding and other external concerns. | EF Core/SQLite `CorefinityDbContext` + migrations, `LocalDataLocation`, `AddCorefinityInfrastructure()`. |
-| `Corefinity.Desktop` | `net10.0-windows` | WPF/MVVM presentation and **composition root**. | Generic host, global exception logging, shell window + view model. |
-| `Corefinity.Revit.Addin` | `net10.0-windows` (configurable) | Revit integration boundary. | Project file only (M6). Built via `Corefinity.Revit.sln`. |
+| `Corefinity.Infrastructure` | `net10.0` | Persistence, file storage, configuration binding and other external concerns. | EF Core/SQLite `CorefinityDbContext` + migrations, repositories, local file store, JSON Schema validator, exchange-folder client. |
+| `Corefinity.Desktop` | `net10.0-windows` | WPF/MVVM presentation and **composition root**. | Shell and pages: Projects, Documents, Engineering Data, Conflicts and Reviews, Revit Model. |
+| `Corefinity.Revit.Addin` | `net10.0-windows` (configurable; `net8.0-windows` for Revit 2026.0) | Revit integration boundary. | `IExternalApplication`, ribbon commands, exchange-folder watcher + `ExternalEvent`, snapshot reader, operation executor. Built via `Corefinity.Revit.sln`. |
 
 Empty projects are kept because they fix the dependency graph now, which is the main purpose of M0.
 Each contains only an `AssemblyMarker` used by the architecture tests.
@@ -40,7 +40,8 @@ Each contains only an `AssemblyMarker` used by the architecture tests.
                          Revit.Addin ─────────────┘   (separate solution; + RevitAPI/RevitAPIUI)
 
 Desktop also references DocumentProcessing, only to register its adapters (composition root).
-Application also references AI.Contracts, to export requests and import observation packages.
+Application also references AI.Contracts, to export requests and import observation packages,
+and OperationEngine, whose pure planning and matching rules it orchestrates (D-026).
 ```
 
 Allowed project references, exactly:
@@ -50,7 +51,7 @@ Allowed project references, exactly:
 | Domain | – |
 | Contracts | – |
 | AI.Contracts | Contracts |
-| Application | Domain, Contracts, AI.Contracts |
+| Application | Domain, Contracts, AI.Contracts, OperationEngine |
 | OperationEngine | Domain, Contracts |
 | DocumentProcessing | Contracts |
 | Infrastructure | Application, Domain |
@@ -106,13 +107,14 @@ Every contract package will start with `ContractHeader`: `contractType`, `schema
   The instance is read-only.
 - `ContractHeaderValidator` returns a `ContractValidationResult` listing every problem. It never throws for invalid input.
 
-Payload families, JSON Schemas and their validation library are M4 work.
+Payload families and JSON Schemas: see JSON_CONTRACTS.md.
 
 ## Revit isolation
 
 See [REVIT_INTEGRATION.md](REVIT_INTEGRATION.md). In short: separate solution, references only from an authorised
 local install via `RevitApiPath`, hard build error when absent, no stubs, depends only on Contracts. The desktop never
-calls Revit API. They will exchange versioned JSON packages in a project workspace.
+calls Revit API. They exchange versioned JSON packages through a local exchange folder (D-026): the desktop
+writes requests to `to-revit`, the add-in answers in `from-revit`.
 
 ## Build conventions
 

@@ -1,0 +1,216 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:corefinity:schema:revit-execution-result:1.0",
+  "title": "Corefinity Revit execution result 1.0",
+  "description": "Revit to desktop: what happened to each operation of a package, with values read back from the model after the transaction.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "header",
+    "operationPackageId",
+    "host",
+    "model",
+    "outcome",
+    "message",
+    "operations"
+  ],
+  "properties": {
+    "header": {
+      "$ref": "#/$defs/header"
+    },
+    "operationPackageId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "host": {
+      "$ref": "#/$defs/host"
+    },
+    "model": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/model"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "outcome": {
+      "enum": [
+        "completed",
+        "rejected",
+        "failed",
+        "partially-completed"
+      ]
+    },
+    "message": {
+      "type": "string",
+      "maxLength": 8000
+    },
+    "operations": {
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "$ref": "#/$defs/result"
+      }
+    }
+  },
+  "$defs": {
+    "header": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contractType",
+        "schemaVersion",
+        "packageId",
+        "projectId",
+        "createdAtUtc"
+      ],
+      "properties": {
+        "contractType": {
+          "const": "corefinity.revit-execution-result"
+        },
+        "schemaVersion": {
+          "type": "string",
+          "pattern": "^1\\.0$"
+        },
+        "packageId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "projectId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "createdAtUtc": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "(Z|[+-]00:00)$"
+        }
+      }
+    },
+    "host": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "versionNumber",
+        "versionBuild",
+        "subVersionNumber",
+        "addinVersion"
+      ],
+      "properties": {
+        "versionNumber": {
+          "type": "string",
+          "maxLength": 50
+        },
+        "versionBuild": {
+          "type": "string",
+          "maxLength": 50
+        },
+        "subVersionNumber": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 50
+        },
+        "addinVersion": {
+          "type": "string",
+          "maxLength": 50
+        }
+      }
+    },
+    "model": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "documentCreationGuid",
+        "title",
+        "pathName",
+        "isWorkshared",
+        "versionGuid",
+        "numberOfSaves"
+      ],
+      "properties": {
+        "documentCreationGuid": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Revit Document.CreationGUID."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 260
+        },
+        "pathName": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 1024
+        },
+        "isWorkshared": {
+          "type": "boolean"
+        },
+        "versionGuid": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "numberOfSaves": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        }
+      }
+    },
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "operationId",
+        "outcome",
+        "valueBefore",
+        "valueAfter",
+        "message"
+      ],
+      "properties": {
+        "operationId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "outcome": {
+          "enum": [
+            "completed",
+            "stale",
+            "blocked",
+            "not-attempted",
+            "failed"
+          ]
+        },
+        "valueBefore": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 4000
+        },
+        "valueAfter": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 4000
+        },
+        "message": {
+          "type": "string",
+          "maxLength": 4000
+        }
+      }
+    }
+  }
+}

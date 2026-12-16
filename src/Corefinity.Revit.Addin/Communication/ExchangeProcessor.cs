@@ -1,0 +1,187 @@
+using System.Text.Json;
+
+using Autodesk.Revit.DB;
+using Autodesk.Revit.UI;
+
+using Corefinity.Contracts.Common;
+using Corefinity.Contracts.Revit;
+using Corefinity.Revit.Addin.Logging;
+using Corefinity.Revit.Addin.ModelReading;
+using Corefinity.Revit.Addin.Operations;
+
+namespace Corefinity.Revit.Addin.Communication;
+
+/// <summary>
+/// Handles the request files the desktop application placed in the exchange folder, oldest first, and writes a
+/// response for each. Runs on the Revit API thread only. Every request file is moved to <c>to-revit\processed</c>
+/// after handling so it is never applied twice.
+/// </summary>
+internal sealed class ExchangeProcessor(string root)
+{
+    public const int MaxRequestBytes = 20 * 1024 * 1024;
+    public const int MaxOperationsPerPackage = 500;
+
+    public string Root { get; } = root;
+
+    public string Inbox => Path.Combine(Root, RevitExchangeFolder.ToRevit);
+
+    public string Outbox => Path.Combine(Root, RevitExchangeFolder.FromRevit);
+
+    public string ProcessedFolder => Path.Combine(Inbox, RevitExchangeFolder.Processed);
+
+    public IReadOnlyList<string> PendingFiles() =>
+        Directory.Exists(Inbox)
+            ? [.. new DirectoryInfo(Inbox).GetFiles("*.json").OrderBy(f => f.CreationTimeUtc).ThenBy(f => f.Name, StringComparer.Ordinal).Select(f => f.FullName)]
+            : [];
+
+    /// <summary>Returns a one-line summary per handled file.</summary>
+    public IReadOnlyList<string> ProcessPending(UIApplication uiApplication)
+    {
+        ArgumentNullException.ThrowIfNull(uiApplication);
+        var summaries = new List<string>();
+        foreach (var file in PendingFiles())
+        {
+            string summary;
+            try
+            {
+                summary = ProcessFile(uiApplication, file);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException or Autodesk.Revit.Exceptions.ApplicationException)
+            {
+                AddinLog.Error($"Could not process {Path.GetFileName(file)}.", ex);
+                summary = $"{Path.GetFileName(file)}: failed ({ex.Message})";
+            }
+
+            summaries.Add(summary);
+            MoveToProcessed(file);
+        }
+
+        return summaries;
+    }
+
+    private string ProcessFile(UIApplication uiApplication, string file)
+    {
+        var name = Path.GetFileName(file);
+        if (new FileInfo(file).Length > MaxRequestBytes)
+        {
+            return $"{name}: ignored (larger than {MaxRequestBytes / (1024 * 1024)} MB)";
+        }
+
+        var json = File.ReadAllText(file);
+        string contractType;
+        using (var document = JsonDocument.Parse(json))
+        {
+            contractType = document.RootElement.GetProperty("header").GetProperty("contractType").GetString() ?? string.Empty;
+        }
+
+        return contractType switch
+        {
+            RevitContractTypes.SnapshotRequest => HandleSnapshotRequest(uiApplication, name, Read<SnapshotRequest>(json, contractType)),
+            RevitContractTypes.OperationPackage => HandleOperationPackage(uiApplication, name, Read<OperationPackage>(json, contractType)),
+            _ => $"{name}: ignored (unknown contract type '{contractType}')",
+        };
+    }
+
+    private static T Read<T>(string json, string contractType)
+        where T : class
+    {
+        var value = JsonSerializer.Deserialize<T>(json, ContractJson.Options) ?? throw new InvalidOperationException("The package is empty.");
+        var header = value switch
+        {
+            SnapshotRequest request => request.Header,
+            OperationPackage package => package.Header,
+            _ => null,
+        };
+        var validation = ContractHeaderValidator.Validate(header, contractType, RevitContractTypes.Version);
+        if (!validation.IsValid)
+        {
+            throw new InvalidOperationException(string.Join(" ", validation.Errors.Select(e => e.Message)));
+        }
+
+        return value;
+    }
+
+    private string HandleSnapshotRequest(UIApplication uiApplication, string name, SnapshotRequest request)
+    {
+        var document = uiApplication.ActiveUIDocument?.Document;
+        if (document is null || document.IsFamilyDocument)
+        {
+            throw new InvalidOperationException("No project model is active. Open the model, then run Corefinity > Process requests.");
+        }
+
+        var categories = new List<BuiltInCategory>();
+        foreach (var category in request.Categories)
+        {
+            if (!Enum.TryParse<BuiltInCategory>(category, ignoreCase: false, out var parsed) || parsed == BuiltInCategory.INVALID)
+            {
+                throw new InvalidOperationException($"Unknown Revit category '{category}'.");
+            }
+
+            categories.Add(parsed);
+        }
+
+        var elements = SnapshotReader.Read(document, categories);
+        var snapshot = new ModelSnapshot(
+            new ContractHeader(RevitContractTypes.ModelSnapshot, RevitContractTypes.Version, Guid.NewGuid(), request.Header.ProjectId, DateTimeOffset.UtcNow),
+            request.Header.PackageId,
+            ModelIdentityReader.Host(uiApplication.Application),
+            ModelIdentityReader.Read(document),
+            request.Categories,
+            elements);
+        Write(snapshot.Header, JsonSerializer.Serialize(snapshot, ContractJson.Options));
+        AddinLog.Info($"Snapshot of '{document.Title}' written: {elements.Count} element(s).");
+        return $"{name}: snapshot of '{document.Title}' with {elements.Count} element(s)";
+    }
+
+    private string HandleOperationPackage(UIApplication uiApplication, string name, OperationPackage package)
+    {
+        (PackageOutcome Outcome, string Message, IReadOnlyList<OperationResult> Results) outcome;
+        RevitModelIdentity? observedModel = null;
+        var document = ModelIdentityReader.FindOpenModel(uiApplication.Application, package.TargetModel.DocumentCreationGuid);
+        if (package.Operations.Count == 0 || package.Operations.Count > MaxOperationsPerPackage
+            || package.Operations.Select(o => o.OperationId).Distinct().Count() != package.Operations.Count)
+        {
+            outcome = (PackageOutcome.Rejected, $"A package must hold 1 to {MaxOperationsPerPackage} operations with distinct ids.",
+                [.. package.Operations.Select(o => new OperationResult(o.OperationId, OperationOutcome.Blocked, null, null, "Invalid package."))]);
+        }
+        else if (document is null)
+        {
+            var message = $"The target model '{package.TargetModel.Title}' is not open in this Revit session; nothing was changed. Open it and send the operations again.";
+            outcome = (PackageOutcome.Rejected, message,
+                [.. package.Operations.Select(o => new OperationResult(o.OperationId, OperationOutcome.Blocked, null, null, message))]);
+        }
+        else
+        {
+            outcome = OperationExecutor.Execute(document, package);
+            observedModel = ModelIdentityReader.Read(document);
+        }
+
+        var result = new ExecutionResult(
+            new ContractHeader(RevitContractTypes.ExecutionResult, RevitContractTypes.Version, Guid.NewGuid(), package.Header.ProjectId, DateTimeOffset.UtcNow),
+            package.Header.PackageId,
+            ModelIdentityReader.Host(uiApplication.Application),
+            observedModel,
+            outcome.Outcome,
+            outcome.Message,
+            outcome.Results);
+        Write(result.Header, JsonSerializer.Serialize(result, ContractJson.Options));
+        AddinLog.Info($"Operation package {package.Header.PackageId}: {outcome.Outcome}. {outcome.Message}");
+        return $"{name}: {outcome.Outcome} ({outcome.Message})";
+    }
+
+    private void Write(ContractHeader header, string json) =>
+        RevitExchangeFolder.WriteAtomically(Outbox, RevitExchangeFolder.FileName(header.ContractType, header.PackageId), json);
+
+    private void MoveToProcessed(string file)
+    {
+        try
+        {
+            Directory.CreateDirectory(ProcessedFolder);
+            File.Move(file, Path.Combine(ProcessedFolder, Path.GetFileName(file)), overwrite: true);
+        }
+        catch (IOException ex)
+        {
+            AddinLog.Error($"Could not move {Path.GetFileName(file)} to processed; it will be offered again.", ex);
+        }
+    }
+}

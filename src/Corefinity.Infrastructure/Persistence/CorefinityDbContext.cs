@@ -3,6 +3,7 @@ using Corefinity.Domain.Common;
 using Corefinity.Domain.Conflicts;
 using Corefinity.Domain.Documents;
 using Corefinity.Domain.EngineeringEntities;
+using Corefinity.Domain.Models;
 using Corefinity.Domain.Observations;
 using Corefinity.Domain.Projects;
 using Corefinity.Domain.Sources;
@@ -39,6 +40,12 @@ public sealed class CorefinityDbContext(DbContextOptions<CorefinityDbContext> op
     public DbSet<Interpretation> Interpretations => Set<Interpretation>();
 
     public DbSet<Conflict> Conflicts => Set<Conflict>();
+
+    public DbSet<RevitModel> RevitModels => Set<RevitModel>();
+
+    public DbSet<ModelSnapshot> ModelSnapshots => Set<ModelSnapshot>();
+
+    public DbSet<ModelReference> ModelReferences => Set<ModelReference>();
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
@@ -119,6 +126,10 @@ internal static class PersistenceGuards
                     throw new InvalidOperationException($"Contract import {contractImport.Id} is a permanent record and cannot be changed or deleted.");
                 case Observation observation when entry.State is EntityState.Modified or EntityState.Deleted:
                     throw new InvalidOperationException($"Observation {observation.Id} is immutable and cannot be changed or deleted.");
+                case ModelSnapshot snapshot when entry.State is EntityState.Modified or EntityState.Deleted:
+                    throw new InvalidOperationException($"Model snapshot {snapshot.Id} is evidence of model state and cannot be changed or deleted.");
+                case SnapshotElement element when entry.State is EntityState.Modified or EntityState.Deleted:
+                    throw new InvalidOperationException($"Snapshot element {element.Id} cannot be changed or deleted.");
                 case AuditEvent auditEvent when entry.State is EntityState.Modified or EntityState.Deleted:
                     throw new InvalidOperationException($"Audit event {auditEvent.Id} is append-only and cannot be changed or deleted.");
             }

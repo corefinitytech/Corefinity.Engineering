@@ -24,7 +24,7 @@ public class DependencyRuleTests
         { Domain, [] },
         { Contracts, [] },
         { AiContracts, [Contracts] },
-        { Application, [Domain, Contracts, AiContracts] },
+        { Application, [Domain, Contracts, AiContracts, OperationEngine] },
         { OperationEngine, [Domain, Contracts] },
         { DocumentProcessing, [Contracts] },
         { Infrastructure, [Application, Domain] },

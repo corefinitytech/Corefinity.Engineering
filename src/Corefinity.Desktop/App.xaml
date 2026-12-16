@@ -16,6 +16,7 @@
             <DataTemplate DataType="{x:Type pages:DocumentsViewModel}"><views:DocumentsView /></DataTemplate>
             <DataTemplate DataType="{x:Type pages:EngineeringDataViewModel}"><views:EngineeringDataView /></DataTemplate>
             <DataTemplate DataType="{x:Type pages:ReviewsViewModel}"><views:ReviewsView /></DataTemplate>
+            <DataTemplate DataType="{x:Type pages:RevitModelViewModel}"><views:RevitModelView /></DataTemplate>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

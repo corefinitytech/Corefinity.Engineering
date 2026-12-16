@@ -209,6 +209,26 @@ with provenance, and never updates approved data. Decisions:
   new conflict, so history reads in order. Every action is audited with the values involved.
 - Missing values (an item that lacks an attribute other items have) are not conflicts; they are shown in M8.
 
+## D-026 Revit integration: exchange folder, model identity, element mapping — Proposed (M6)
+- **Communication** (§11): versioned JSON packages in a local exchange folder,
+  `%LOCALAPPDATA%\Corefinity\Engineering\Exchange` (override: environment variable `COREFINITY_EXCHANGE_PATH` for
+  both sides, or `Corefinity:Exchange:RootPath` for the desktop). `to-revit` holds requests, `from-revit` holds answers.
+  No service, socket or named pipe. The add-in's `FileSystemWatcher` only raises an `ExternalEvent`; all Revit API
+  work runs in the event handler or in a ribbon command, on the API thread. A ribbon button processes requests on
+  demand if the watcher is missed.
+- **Model identity**: `Document.CreationGUID` identifies a model within a project (unique index); title and path are
+  descriptive and may change. Each snapshot records `DocumentVersion` (VersionGUID, NumberOfSaves) as a fingerprint.
+  Element links store the model and the element `UniqueId` together, never the `UniqueId` alone.
+- **Snapshots** are immutable evidence of model state. They hold instance parameters as Revit displays them; values
+  are not unit-converted (D-020). Parameters that share a name on one element are stored as ambiguous and never written.
+- **Element mapping**: an element is suggested for an entity when its Mark equals the entity tag after the same
+  normalization as tags, and no other element has that Mark. Suggestions are applied only by an engineer ("Link all
+  suggested" or one manual link). One live link per entity per model and per element per model. A link whose element
+  is absent from a newer snapshot becomes Missing; unlinking keeps history.
+- **References**: Application may now reference OperationEngine (pure rules: matching now, planning in M7).
+- **Revit 2026.0 runs .NET 8**: the add-in builds as `net8.0-windows` locally until Revit 2026.5.1 is installed (see
+  REVIT_INTEGRATION.md). It was compiled against the installed RevitAPI.dll; it has **not** been run inside Revit.
+
 ---
 
 ## Open items carried from master context §18

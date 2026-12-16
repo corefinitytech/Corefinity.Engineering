@@ -66,3 +66,13 @@ Every import goes through `IDocumentFileStore.InspectAsync` and `DocumentFormats
 
 - No customer data in this repository. `samples/` contains only synthetic files written for testing.
 - The Qatar prospect's requirements are not captured; nothing in the code assumes them.
+
+## Revit exchange folder (M6, D-026)
+
+- Local folder only (`%LOCALAPPDATA%\Corefinity\Engineering\Exchange`), readable by the Windows user. Nothing is
+  sent over a network. Packages contain model element data and parameter values: treat the folder like the database.
+- The desktop validates every response against its JSON Schema before reading it, refuses files over 64 MB, and
+  ignores file names containing folders. The add-in refuses requests over 20 MB and handles only the two request
+  types it knows; it never executes code or scripts from a package.
+- The add-in changes a model only from an operation package (M7), only text project/shared parameters, only after
+  all preconditions pass on the live model, inside one transaction.

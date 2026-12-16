@@ -97,8 +97,24 @@ Any failure rejects the **whole** package; nothing from it is stored except the 
 reasons, and an audit event. On success: one `Observation` per item, one `Interpretation` per distinct
 (tag, attribute, value), status `Proposed`. No engineering entity is created or changed (D-024).
 
+## Revit exchange (M6–M7, D-026)
+
+C# records in `Corefinity.Contracts.Revit`; schemas in `schemas/revit/`, embedded in `Corefinity.Contracts`. The
+desktop validates every incoming package against its schema and then deserializes it strictly. The add-in, which
+cannot carry a schema library into Revit, deserializes strictly and validates the header.
+
+| Contract | Direction | Purpose |
+|---|---|---|
+| `corefinity.revit-snapshot-request` 1.0 | desktop → Revit | Export the active model's identity and the elements of the listed `BuiltInCategory` names. |
+| `corefinity.revit-model-snapshot` 1.0 | Revit → desktop | Model identity (`Document.CreationGUID`, title, path, workshared, `DocumentVersion` GUID and number of saves), Revit build, and each element's `UniqueId`, `ElementId`, category, family, type, Mark and instance parameters (name, storage, value as displayed, read-only, shared, built-in). |
+| `corefinity.revit-operation-package` 1.0 | desktop → Revit | Approved text-parameter changes for one model: element `UniqueId`, expected Mark, parameter name, expected previous value, new value. |
+| `corefinity.revit-execution-result` 1.0 | Revit → desktop | Package outcome (`completed`, `rejected`, `failed`, `partially-completed`) and per operation (`completed`, `stale`, `blocked`, `not-attempted`, `failed`) with the values read before and after. |
+
+Files are named `<type>-<packageId>.json` and written to a temporary name, then renamed. Handled files are moved
+aside (`to-revit/processed`, `from-revit/imported`, `from-revit/rejected`), never deleted. Responses for another
+project stay in the folder until that project is opened.
+
 ## Planned contract families
 
-Project manifest, entity resolution proposal, requirement package, conflict report, operation proposal, approval
-record, execution request and execution result (§9) are designed with the milestone that first needs them
-(operations and execution: M6–M7), not before.
+Project manifest, entity resolution proposal, requirement package and conflict report (§9) are designed with the
+milestone that first needs them, not before.

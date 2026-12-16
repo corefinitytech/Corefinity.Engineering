@@ -4,6 +4,7 @@ using Corefinity.Domain.Common;
 using Corefinity.Domain.Conflicts;
 using Corefinity.Domain.Documents;
 using Corefinity.Domain.EngineeringEntities;
+using Corefinity.Domain.Models;
 using Corefinity.Domain.Observations;
 using Corefinity.Domain.Projects;
 using Corefinity.Domain.Sources;
@@ -163,4 +164,52 @@ internal sealed class EngineeringEntityRepository(CorefinityDbContext context) :
 
     public async Task<IReadOnlyList<EngineeringEntity>> ListByProjectAsync(ProjectId projectId, CancellationToken cancellationToken) =>
         await context.EngineeringEntities.AsNoTracking().Where(e => e.ProjectId == projectId).ToListAsync(cancellationToken).ConfigureAwait(false);
+}
+
+internal sealed class RevitModelRepository(CorefinityDbContext context) : IRevitModelRepository
+{
+    public void Add(RevitModel model) => context.RevitModels.Add(model);
+
+    public void Remove(RevitModel model) => context.RevitModels.Remove(model);
+
+    public Task<RevitModel?> FindAsync(RevitModelId id, CancellationToken cancellationToken) =>
+        context.RevitModels.SingleOrDefaultAsync(m => m.Id == id, cancellationToken);
+
+    public Task<RevitModel?> FindByCreationGuidAsync(ProjectId projectId, Guid documentCreationGuid, CancellationToken cancellationToken) =>
+        context.RevitModels.SingleOrDefaultAsync(m => m.ProjectId == projectId && m.DocumentCreationGuid == documentCreationGuid, cancellationToken);
+
+    public async Task<IReadOnlyList<RevitModel>> ListByProjectAsync(ProjectId projectId, CancellationToken cancellationToken) =>
+        await context.RevitModels.AsNoTracking().Where(m => m.ProjectId == projectId).ToListAsync(cancellationToken).ConfigureAwait(false);
+}
+
+internal sealed class ModelSnapshotRepository(CorefinityDbContext context) : IModelSnapshotRepository
+{
+    public void Add(ModelSnapshot snapshot) => context.ModelSnapshots.Add(snapshot);
+
+    public Task<bool> PackageExistsAsync(ProjectId projectId, Guid packageId, CancellationToken cancellationToken) =>
+        context.ModelSnapshots.AnyAsync(s => s.ProjectId == projectId && s.PackageId == packageId, cancellationToken);
+
+    public Task<ModelSnapshot?> GetAsync(ModelSnapshotId id, CancellationToken cancellationToken) =>
+        context.ModelSnapshots.AsNoTracking().AsSplitQuery().Include(s => s.Elements).SingleOrDefaultAsync(s => s.Id == id, cancellationToken);
+}
+
+internal sealed class ModelReferenceRepository(CorefinityDbContext context) : IModelReferenceRepository
+{
+    public void Add(ModelReference reference) => context.ModelReferences.Add(reference);
+
+    public Task<ModelReference?> FindAsync(ModelReferenceId id, CancellationToken cancellationToken) =>
+        context.ModelReferences.SingleOrDefaultAsync(r => r.Id == id, cancellationToken);
+
+    public async Task<IReadOnlyList<ModelReference>> ListLinkedAsync(RevitModelId modelId, CancellationToken cancellationToken)
+    {
+        // Include links added in this unit of work, so two links in one request cannot collide.
+        var stored = await context.ModelReferences.Where(r => r.RevitModelId == modelId && r.Status != ModelReferenceStatus.Unlinked).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var added = context.ChangeTracker.Entries<ModelReference>()
+            .Where(e => e.State == EntityState.Added && e.Entity.RevitModelId == modelId && e.Entity.IsLinked)
+            .Select(e => e.Entity);
+        return [.. stored.Union(added)];
+    }
+
+    public async Task<IReadOnlyList<ModelReference>> ListByProjectAsync(ProjectId projectId, CancellationToken cancellationToken) =>
+        await context.ModelReferences.AsNoTracking().Where(r => r.ProjectId == projectId).ToListAsync(cancellationToken).ConfigureAwait(false);
 }

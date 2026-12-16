@@ -2,6 +2,7 @@ using Corefinity.Application.Common.Abstractions;
 using Corefinity.Infrastructure.Contracts;
 using Corefinity.Infrastructure.FileStorage;
 using Corefinity.Infrastructure.Identity;
+using Corefinity.Infrastructure.Integrations;
 using Corefinity.Infrastructure.Persistence;
 using Corefinity.Infrastructure.Persistence.Repositories;
 
@@ -48,6 +49,12 @@ public static class InfrastructureServiceCollectionExtensions
         services.TryAddScoped<IInterpretationRepository, InterpretationRepository>();
         services.TryAddScoped<IConflictRepository, ConflictRepository>();
         services.TryAddScoped<IEngineeringEntityRepository, EngineeringEntityRepository>();
+        services.TryAddScoped<IRevitModelRepository, RevitModelRepository>();
+        services.TryAddScoped<IModelSnapshotRepository, ModelSnapshotRepository>();
+        services.TryAddScoped<IModelReferenceRepository, ModelReferenceRepository>();
+
+        services.AddOptions<RevitExchangeOptions>().Bind(configuration.GetSection(RevitExchangeOptions.SectionName));
+        services.TryAddSingleton<IRevitExchange, RevitExchangeFolderClient>();
 
         services.TryAddSingleton<IDocumentFileStore, LocalDocumentFileStore>();
         services.TryAddSingleton<ICurrentUser, WindowsCurrentUser>();

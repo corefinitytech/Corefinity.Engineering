@@ -132,3 +132,94 @@ public readonly record struct ConflictId : IStronglyTypedId<ConflictId>
 
     public override string ToString() => Value.ToString();
 }
+
+public readonly record struct RevitModelId : IStronglyTypedId<RevitModelId>
+{
+    public RevitModelId(Guid value) => Value = StronglyTypedId.Require(value, nameof(RevitModelId));
+
+    public Guid Value { get; }
+
+    public static RevitModelId New() => new(StronglyTypedId.NewValue());
+
+    public static RevitModelId From(Guid value) => new(value);
+
+    public override string ToString() => Value.ToString();
+}
+
+public readonly record struct ModelSnapshotId : IStronglyTypedId<ModelSnapshotId>
+{
+    public ModelSnapshotId(Guid value) => Value = StronglyTypedId.Require(value, nameof(ModelSnapshotId));
+
+    public Guid Value { get; }
+
+    public static ModelSnapshotId New() => new(StronglyTypedId.NewValue());
+
+    public static ModelSnapshotId From(Guid value) => new(value);
+
+    public override string ToString() => Value.ToString();
+}
+
+public readonly record struct SnapshotElementId : IStronglyTypedId<SnapshotElementId>
+{
+    public SnapshotElementId(Guid value) => Value = StronglyTypedId.Require(value, nameof(SnapshotElementId));
+
+    public Guid Value { get; }
+
+    public static SnapshotElementId New() => new(StronglyTypedId.NewValue());
+
+    public static SnapshotElementId From(Guid value) => new(value);
+
+    public override string ToString() => Value.ToString();
+}
+
+public readonly record struct ModelReferenceId : IStronglyTypedId<ModelReferenceId>
+{
+    public ModelReferenceId(Guid value) => Value = StronglyTypedId.Require(value, nameof(ModelReferenceId));
+
+    public Guid Value { get; }
+
+    public static ModelReferenceId New() => new(StronglyTypedId.NewValue());
+
+    public static ModelReferenceId From(Guid value) => new(value);
+
+    public override string ToString() => Value.ToString();
+}
+
+public readonly record struct ParameterMappingId : IStronglyTypedId<ParameterMappingId>
+{
+    public ParameterMappingId(Guid value) => Value = StronglyTypedId.Require(value, nameof(ParameterMappingId));
+
+    public Guid Value { get; }
+
+    public static ParameterMappingId New() => new(StronglyTypedId.NewValue());
+
+    public static ParameterMappingId From(Guid value) => new(value);
+
+    public override string ToString() => Value.ToString();
+}
+
+public readonly record struct ModelOperationId : IStronglyTypedId<ModelOperationId>
+{
+    public ModelOperationId(Guid value) => Value = StronglyTypedId.Require(value, nameof(ModelOperationId));
+
+    public Guid Value { get; }
+
+    public static ModelOperationId New() => new(StronglyTypedId.NewValue());
+
+    public static ModelOperationId From(Guid value) => new(value);
+
+    public override string ToString() => Value.ToString();
+}
+
+public readonly record struct ExecutionRecordId : IStronglyTypedId<ExecutionRecordId>
+{
+    public ExecutionRecordId(Guid value) => Value = StronglyTypedId.Require(value, nameof(ExecutionRecordId));
+
+    public Guid Value { get; }
+
+    public static ExecutionRecordId New() => new(StronglyTypedId.NewValue());
+
+    public static ExecutionRecordId From(Guid value) => new(value);
+
+    public override string ToString() => Value.ToString();
+}

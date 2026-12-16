@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Installed by tools/Install-RevitAddin.ps1, which replaces ASSEMBLY_PATH with the installed DLL path. -->
+<RevitAddIns>
+  <AddIn Type="Application">
+    <Name>Corefinity Engineering</Name>
+    <Assembly>ASSEMBLY_PATH</Assembly>
+    <AddInId>3F6C2A0E-9B1D-4C57-8E2F-6A1D0B7C9E41</AddInId>
+    <FullClassName>Corefinity.Revit.Addin.Application.CorefinityApplication</FullClassName>
+    <VendorId>Corefinity</VendorId>
+    <VendorDescription>Corefinity Tech</VendorDescription>
+  </AddIn>
+</RevitAddIns>

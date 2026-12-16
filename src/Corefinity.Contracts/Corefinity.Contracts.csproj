@@ -4,4 +4,8 @@
     <TargetFrameworks>net10.0;net8.0</TargetFrameworks>
     <RootNamespace>Corefinity.Contracts</RootNamespace>
   </PropertyGroup>
+  <ItemGroup>
+    <!-- The published Revit contract schemas (repository /schemas/revit) are embedded, never copied. -->
+    <EmbeddedResource Include="..\..\schemas\revit\*.schema.json" LogicalName="schemas/%(Filename)%(Extension)" />
+  </ItemGroup>
 </Project>
