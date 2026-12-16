@@ -1,6 +1,6 @@
-using Corefinity.Application.Projects;
-
 using CommunityToolkit.Mvvm.ComponentModel;
+
+using Corefinity.Application.Projects;
 
 namespace Corefinity.Desktop.Services;
 
