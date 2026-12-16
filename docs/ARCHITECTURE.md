@@ -1,6 +1,6 @@
 # Architecture
 
-*Reflects the code as of Milestone 7. Intended future structure is marked as such.*
+*Reflects the code as of Milestone 8. Intended future structure is marked as such.*
 
 ## Style
 
@@ -12,18 +12,16 @@ infrastructure, no plugin framework (master context §4.8).
 
 | Project | TFM | Responsibility | Contents today |
 |---|---|---|---|
-| `Corefinity.Domain` | `net10.0` | Engineering information model and invariants. Framework-free. | Projects, documents/revisions, source references, engineering entities, observations, interpretations, conflicts, Revit models, snapshots and model references (see DATA_MODEL.md). |
+| `Corefinity.Domain` | `net10.0` | Engineering information model and invariants. Framework-free. | Projects, documents/revisions, source references, engineering entities, observations, interpretations, conflicts, Revit models, snapshots, model references, parameter mappings, model operations and execution records (see DATA_MODEL.md). |
 | `Corefinity.Contracts` | `net10.0;net8.0` | Stable, versioned integration contracts shared with the Revit add-in and file packages. Framework-free. | `ContractHeader`, `ContractSchemaVersion`, `ContractHeaderValidator`, `ContractJson`; Revit exchange contracts, `OperationPreconditions`, `RevitExchangeFolder`, embedded `schemas/revit`. |
 | `Corefinity.AI.Contracts` | `net10.0` | AI request/response contracts and their validation. | `ExtractionRequest`, `ObservationPackage`, contract type constants, embedded JSON Schemas (`schemas/`). |
-| `Corefinity.Application` | `net10.0` | Use cases and the abstractions infrastructure must implement. | Project, document, extraction, observation-package, review and Revit-integration services; repository and exchange-folder abstractions. |
-| `Corefinity.OperationEngine` | `net10.0` | Operation planning, preconditions, approval rules, reconciliation. No Autodesk API. | `ElementMatcher` (Mark = tag suggestions). Operation planning arrives in M7. |
+| `Corefinity.Application` | `net10.0` | Use cases and the abstractions infrastructure must implement. | Project, document, extraction, observation-package, review, Revit-integration and operation services, execution-result reconciliation; repository and exchange-folder abstractions. |
+| `Corefinity.OperationEngine` | `net10.0` | Operation planning, preconditions, approval rules, reconciliation. No Autodesk API. | `ElementMatcher` (Mark = tag suggestions), `OperationPlanner` (proposals, re-check before sending), `MissingInformationDetector`. Revit-side preconditions are in Contracts so the add-in shares them. |
 | `Corefinity.DocumentProcessing` | `net10.0` | One adapter per input format, returning extraction results with provenance. | CSV (in-house), XLSX and DOCX (OpenXml SDK) adapters implementing `Contracts.Extraction.IDocumentExtractor`. |
 | `Corefinity.Infrastructure` | `net10.0` | Persistence, file storage, configuration binding and other external concerns. | EF Core/SQLite `CorefinityDbContext` + migrations, repositories, local file store, JSON Schema validator, exchange-folder client. |
-| `Corefinity.Desktop` | `net10.0-windows` | WPF/MVVM presentation and **composition root**. | Shell and pages: Projects, Documents, Engineering Data, Conflicts and Reviews, Revit Model. |
+| `Corefinity.Desktop` | `net10.0-windows` | WPF/MVVM presentation and **composition root**. | Shell and pages: Projects, Documents, Engineering Data, Conflicts and Reviews, Revit Model, Model Operations. |
 | `Corefinity.Revit.Addin` | `net10.0-windows` (configurable; `net8.0-windows` for Revit 2026.0) | Revit integration boundary. | `IExternalApplication`, ribbon commands, exchange-folder watcher + `ExternalEvent`, snapshot reader, operation executor. Built via `Corefinity.Revit.sln`. |
 
-Empty projects are kept because they fix the dependency graph now, which is the main purpose of M0.
-Each contains only an `AssemblyMarker` used by the architecture tests.
 
 ## Dependency graph (enforced)
 

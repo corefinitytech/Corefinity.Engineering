@@ -14,6 +14,22 @@
         </StackPanel>
         <ContentControl DockPanel.Dock="Top" Content="{Binding}" ContentTemplate="{StaticResource PageMessages}" Focusable="False" />
 
+        <Expander DockPanel.Dock="Bottom" Margin="0,12,0,0" IsExpanded="True"
+                  Header="{Binding MissingInformation.Count, StringFormat='Missing information ({0})'}">
+            <StackPanel>
+                <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,6"
+                           Text="Attributes that most items of the same category have and these do not. Nothing is filled in: find the value in a document or with the designer." />
+                <DataGrid ItemsSource="{Binding MissingInformation}" MaxHeight="160">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Tag" Binding="{Binding Tag}" Width="90" />
+                        <DataGridTextColumn Header="Category" Binding="{Binding Category}" Width="140" />
+                        <DataGridTextColumn Header="Missing attribute" Binding="{Binding AttributeKey}" Width="140" />
+                        <DataGridTextColumn Header="Why" Binding="{Binding Explanation}" Width="*" />
+                    </DataGrid.Columns>
+                </DataGrid>
+            </StackPanel>
+        </Expander>
+
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="*" />

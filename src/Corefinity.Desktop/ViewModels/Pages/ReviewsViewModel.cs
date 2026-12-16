@@ -24,6 +24,9 @@ public sealed partial class ReviewsViewModel(UseCaseRunner runner, ProjectContex
 
     public ObservableCollection<ConflictView> Conflicts { get; } = [];
 
+    /// <summary>Gaps to look into (for the demo data: FCU-03 has no cooling capacity). Shown, never filled in.</summary>
+    public ObservableCollection<MissingInformationView> MissingInformation { get; } = [];
+
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(AddNoteCommand))]
     private ConflictView? _selectedConflict;
@@ -89,9 +92,15 @@ public sealed partial class ReviewsViewModel(UseCaseRunner runner, ProjectContex
     private async Task ReloadAsync(Domain.Common.ConflictId? selectedId)
     {
         Conflicts.Clear();
+        MissingInformation.Clear();
         if (ProjectContext.Current is not { } project)
         {
             return;
+        }
+
+        foreach (var item in await Runner.RunAsync<IReviewService, IReadOnlyList<MissingInformationView>>((s, ct) => s.ListMissingInformationAsync(project.Id, ct)).ConfigureAwait(true))
+        {
+            MissingInformation.Add(item);
         }
 
         foreach (var conflict in await Runner.RunAsync<IReviewService, IReadOnlyList<ConflictView>>((s, ct) => s.ListConflictsAsync(project.Id, ct)).ConfigureAwait(true))

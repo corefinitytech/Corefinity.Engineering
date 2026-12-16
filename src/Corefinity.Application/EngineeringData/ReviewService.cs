@@ -5,6 +5,7 @@ using Corefinity.Domain.Common;
 using Corefinity.Domain.Conflicts;
 using Corefinity.Domain.EngineeringEntities;
 using Corefinity.Domain.Observations;
+using Corefinity.OperationEngine.Validation;
 
 using Microsoft.Extensions.Logging;
 
@@ -25,6 +26,9 @@ public interface IReviewService
     Task<ReviewOutcome> AddConflictNoteAsync(ConflictId conflictId, string note, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<EngineeringEntityView>> ListEntitiesAsync(ProjectId projectId, CancellationToken cancellationToken);
+
+    /// <summary>Attributes most items of a category have and some do not, from proposed and accepted values.</summary>
+    Task<IReadOnlyList<MissingInformationView>> ListMissingInformationAsync(ProjectId projectId, CancellationToken cancellationToken);
 }
 
 internal sealed partial class ReviewService(
@@ -157,6 +161,17 @@ internal sealed partial class ReviewService(
         auditLog.Record(AuditEvent.Record(conflict.ProjectId, now, currentUser.Name, "review.conflict-noted", "conflict", conflict.Id.Value, Truncate(summary)));
         await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return new ReviewOutcome(summary);
+    }
+
+    public async Task<IReadOnlyList<MissingInformationView>> ListMissingInformationAsync(ProjectId projectId, CancellationToken cancellationToken)
+    {
+        var live = (await interpretations.ListByProjectAsync(projectId, cancellationToken).ConfigureAwait(false)).Where(ConflictDetector.IsLive).ToList();
+        var observationList = await observations.GetManyAsync([.. live.SelectMany(i => i.ObservationIds).Distinct()], cancellationToken).ConfigureAwait(false);
+        return
+        [
+            .. MissingInformationDetector.Detect(observationList.Select(o => new ObservedFact(o.EntityTag.Value, o.NormalizedTag, o.EntityCategory, o.AttributeKey.Value)))
+                .Select(m => new MissingInformationView(m.Tag, m.Category, m.AttributeKey, m.Explanation)),
+        ];
     }
 
     public async Task<IReadOnlyList<EngineeringEntityView>> ListEntitiesAsync(ProjectId projectId, CancellationToken cancellationToken)

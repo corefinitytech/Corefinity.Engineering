@@ -162,5 +162,17 @@ Delivered:
 
 Limitations: only text parameters (D-027); the add-in's execution path has not run inside Revit.
 
-## Milestone 8
-Demonstration dataset and hardening. See master context §16.
+## Milestone 8 — Demonstration and hardening ✅ (2026-12-16; demonstration not yet recorded)
+
+Delivered:
+- Demonstration dataset: `samples/ai-responses/demo-observation-package.template.json` (hand-written answer, 20
+  observations citing the sample files by content hash) and `SampleGenerator answer`, which binds it to a request
+  exported from the app. Sample CSV line endings fixed in `.gitattributes` so its hash is the same on every checkout.
+- Missing information detection (`OperationEngine.Validation.MissingInformationDetector`, D-028), shown on the
+  Conflicts and Reviews page.
+- Tests: the whole §15 slice with the dataset (`DemonstrationTests`); stale model state (in Revit and in a newer
+  snapshot, deleted element); invalid operations and mappings; Revit failures (transaction failure, model not open,
+  malformed and foreign results).
+- Docs: DEMONSTRATION.md (script), LIMITATIONS.md.
+
+Not done: recording the demonstration, which needs the add-in run in Revit and the UI clicked through by a person.

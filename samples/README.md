@@ -13,13 +13,23 @@ standards or extracts, even anonymised, without written permission (master speci
 | `schedules/equipment-schedule.csv` | Synthetic HVAC equipment schedule (CSV). |
 | `schedules/equipment-schedule.xlsx` | The same schedule as a workbook with a second "Notes" sheet. |
 | `specifications/mechanical-specification.docx` | Synthetic specification with headings, paragraphs and a fan coil table. |
+| `ai-responses/demo-observation-package.template.json` | Hand-written answer to an extraction request for the two files above (not AI output). Bind it to your request with the `answer` command below. |
 
 The data is invented and deliberately contains: one disagreement (AHU-01 airflow is 5000 L/s in the schedule but
 5500 L/s in the specification), one agreement (AHU-02 at 3500 L/s in both) and one gap (FCU-03 has no cooling
-capacity). Later milestones use these to show conflict detection and review.
+capacity). The app shows the first as a conflict and the third as missing information.
 
 Regenerate with:
 
 ```powershell
 dotnet run --project tools/Corefinity.SampleGenerator -- .
+```
+
+Regenerating changes the DOCX/XLSX bytes and therefore their hashes; update the template's `contentSha256` values if
+you do (the demonstration tests fail until you do).
+
+Bind the demonstration answer to an extraction request exported from the app (see docs/DEMONSTRATION.md):
+
+```powershell
+dotnet run --project tools/Corefinity.SampleGenerator -- answer request.json answer.json
 ```

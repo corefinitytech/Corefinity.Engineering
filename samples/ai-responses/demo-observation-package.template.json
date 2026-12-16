@@ -1,0 +1,415 @@
+{
+  "header": {
+    "contractType": "corefinity.observation-package",
+    "schemaVersion": "1.0",
+    "packageId": "00000000-0000-0000-0000-000000000000",
+    "projectId": "00000000-0000-0000-0000-000000000000",
+    "createdAtUtc": "2026-12-16T00:00:00Z"
+  },
+  "requestId": null,
+  "producer": {
+    "kind": "manual",
+    "name": "Corefinity demonstration dataset (hand-written, not AI output)",
+    "version": "1.0"
+  },
+  "documents": [
+    {
+      "alias": "D1",
+      "contentSha256": "d301100091275965fbe971311df4cee69072020c9444548a3687a9cc04e4687e"
+    },
+    {
+      "alias": "D2",
+      "contentSha256": "28d84ea79a27a9c7f9b7c0f66cd8f3d98ef422c86b87671cc177eb7a1cc21c50"
+    }
+  ],
+  "observations": [
+    {
+      "entityTag": "AHU-01",
+      "entityCategory": "Air Handling Unit",
+      "attributeKey": "airflow",
+      "value": {
+        "kind": "number",
+        "number": 5000,
+        "unit": "L/s"
+      },
+      "sources": [
+        {
+          "document": "D1",
+          "location": "A2"
+        },
+        {
+          "document": "D1",
+          "location": "D2"
+        }
+      ]
+    },
+    {
+      "entityTag": "AHU-01",
+      "entityCategory": "Air Handling Unit",
+      "attributeKey": "cooling-capacity",
+      "value": {
+        "kind": "number",
+        "number": 120,
+        "unit": "kW"
+      },
+      "sources": [
+        {
+          "document": "D1",
+          "location": "A2"
+        },
+        {
+          "document": "D1",
+          "location": "E2"
+        }
+      ]
+    },
+    {
+      "entityTag": "AHU-01",
+      "entityCategory": "Air Handling Unit",
+      "attributeKey": "manufacturer",
+      "value": {
+        "kind": "text",
+        "text": "Example Air Co"
+      },
+      "sources": [
+        {
+          "document": "D1",
+          "location": "A2"
+        },
+        {
+          "document": "D1",
+          "location": "F2"
+        }
+      ]
+    },
+    {
+      "entityTag": "AHU-02",
+      "entityCategory": "Air Handling Unit",
+      "attributeKey": "airflow",
+      "value": {
+        "kind": "number",
+        "number": 3500,
+        "unit": "L/s"
+      },
+      "sources": [
+        {
+          "document": "D1",
+          "location": "A3"
+        },
+        {
+          "document": "D1",
+          "location": "D3"
+        }
+      ]
+    },
+    {
+      "entityTag": "AHU-02",
+      "entityCategory": "Air Handling Unit",
+      "attributeKey": "cooling-capacity",
+      "value": {
+        "kind": "number",
+        "number": 85,
+        "unit": "kW"
+      },
+      "sources": [
+        {
+          "document": "D1",
+          "location": "A3"
+        },
+        {
+          "document": "D1",
+          "location": "E3"
+        }
+      ]
+    },
+    {
+      "entityTag": "AHU-02",
+      "entityCategory": "Air Handling Unit",
+      "attributeKey": "manufacturer",
+      "value": {
+        "kind": "text",
+        "text": "Example Air Co"
+      },
+      "sources": [
+        {
+          "document": "D1",
+          "location": "A3"
+        },
+        {
+          "document": "D1",
+          "location": "F3"
+        }
+      ]
+    },
+    {
+      "entityTag": "FCU-01",
+      "entityCategory": "Fan Coil Unit",
+      "attributeKey": "airflow",
+      "value": {
+        "kind": "number",
+        "number": 250,
+        "unit": "L/s"
+      },
+      "sources": [
+        {
+          "document": "D1",
+          "location": "A4"
+        },
+        {
+          "document": "D1",
+          "location": "D4"
+        }
+      ]
+    },
+    {
+      "entityTag": "FCU-01",
+      "entityCategory": "Fan Coil Unit",
+      "attributeKey": "cooling-capacity",
+      "value": {
+        "kind": "number",
+        "number": 4.5,
+        "unit": "kW"
+      },
+      "sources": [
+        {
+          "document": "D1",
+          "location": "A4"
+        },
+        {
+          "document": "D1",
+          "location": "E4"
+        }
+      ]
+    },
+    {
+      "entityTag": "FCU-01",
+      "entityCategory": "Fan Coil Unit",
+      "attributeKey": "manufacturer",
+      "value": {
+        "kind": "text",
+        "text": "Sample Systems"
+      },
+      "sources": [
+        {
+          "document": "D1",
+          "location": "A4"
+        },
+        {
+          "document": "D1",
+          "location": "F4"
+        }
+      ]
+    },
+    {
+      "entityTag": "FCU-02",
+      "entityCategory": "Fan Coil Unit",
+      "attributeKey": "airflow",
+      "value": {
+        "kind": "number",
+        "number": 250,
+        "unit": "L/s"
+      },
+      "sources": [
+        {
+          "document": "D1",
+          "location": "A5"
+        },
+        {
+          "document": "D1",
+          "location": "D5"
+        }
+      ]
+    },
+    {
+      "entityTag": "FCU-02",
+      "entityCategory": "Fan Coil Unit",
+      "attributeKey": "cooling-capacity",
+      "value": {
+        "kind": "number",
+        "number": 4.5,
+        "unit": "kW"
+      },
+      "sources": [
+        {
+          "document": "D1",
+          "location": "A5"
+        },
+        {
+          "document": "D1",
+          "location": "E5"
+        }
+      ]
+    },
+    {
+      "entityTag": "FCU-02",
+      "entityCategory": "Fan Coil Unit",
+      "attributeKey": "manufacturer",
+      "value": {
+        "kind": "text",
+        "text": "Sample Systems"
+      },
+      "sources": [
+        {
+          "document": "D1",
+          "location": "A5"
+        },
+        {
+          "document": "D1",
+          "location": "F5"
+        }
+      ]
+    },
+    {
+      "entityTag": "FCU-03",
+      "entityCategory": "Fan Coil Unit",
+      "attributeKey": "airflow",
+      "value": {
+        "kind": "number",
+        "number": 300,
+        "unit": "L/s"
+      },
+      "sources": [
+        {
+          "document": "D1",
+          "location": "A6"
+        },
+        {
+          "document": "D1",
+          "location": "D6"
+        }
+      ]
+    },
+    {
+      "entityTag": "FCU-03",
+      "entityCategory": "Fan Coil Unit",
+      "attributeKey": "manufacturer",
+      "value": {
+        "kind": "text",
+        "text": "Sample Systems"
+      },
+      "sources": [
+        {
+          "document": "D1",
+          "location": "A6"
+        },
+        {
+          "document": "D1",
+          "location": "F6"
+        }
+      ]
+    },
+    {
+      "entityTag": "AHU-01",
+      "entityCategory": "Air Handling Unit",
+      "attributeKey": "airflow",
+      "value": {
+        "kind": "number",
+        "number": 5500,
+        "unit": "L/s"
+      },
+      "sources": [
+        {
+          "document": "D2",
+          "location": "P5"
+        }
+      ],
+      "note": "Specification states the design supply airflow."
+    },
+    {
+      "entityTag": "AHU-02",
+      "entityCategory": "Air Handling Unit",
+      "attributeKey": "airflow",
+      "value": {
+        "kind": "number",
+        "number": 3500,
+        "unit": "L/s"
+      },
+      "sources": [
+        {
+          "document": "D2",
+          "location": "P6"
+        }
+      ]
+    },
+    {
+      "entityTag": "FCU-01",
+      "entityCategory": "Fan Coil Unit",
+      "attributeKey": "cooling-capacity",
+      "value": {
+        "kind": "number",
+        "number": 4.5,
+        "unit": "kW"
+      },
+      "sources": [
+        {
+          "document": "D2",
+          "location": "T1.R2C1"
+        },
+        {
+          "document": "D2",
+          "location": "T1.R2C2"
+        }
+      ]
+    },
+    {
+      "entityTag": "FCU-01",
+      "entityCategory": "Fan Coil Unit",
+      "attributeKey": "airflow",
+      "value": {
+        "kind": "number",
+        "number": 250,
+        "unit": "L/s"
+      },
+      "sources": [
+        {
+          "document": "D2",
+          "location": "T1.R2C1"
+        },
+        {
+          "document": "D2",
+          "location": "T1.R2C3"
+        }
+      ]
+    },
+    {
+      "entityTag": "FCU-02",
+      "entityCategory": "Fan Coil Unit",
+      "attributeKey": "cooling-capacity",
+      "value": {
+        "kind": "number",
+        "number": 4.5,
+        "unit": "kW"
+      },
+      "sources": [
+        {
+          "document": "D2",
+          "location": "T1.R3C1"
+        },
+        {
+          "document": "D2",
+          "location": "T1.R3C2"
+        }
+      ]
+    },
+    {
+      "entityTag": "FCU-02",
+      "entityCategory": "Fan Coil Unit",
+      "attributeKey": "airflow",
+      "value": {
+        "kind": "number",
+        "number": 250,
+        "unit": "L/s"
+      },
+      "sources": [
+        {
+          "document": "D2",
+          "location": "T1.R3C1"
+        },
+        {
+          "document": "D2",
+          "location": "T1.R3C3"
+        }
+      ]
+    }
+  ]
+}

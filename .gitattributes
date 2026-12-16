@@ -12,3 +12,6 @@
 *.dwg binary
 *.rvt binary
 *.rfa binary
+
+# Sample inputs are hashed byte for byte (samples/ai-responses cites them by SHA-256): fix their line endings.
+samples/**/*.csv text eol=crlf

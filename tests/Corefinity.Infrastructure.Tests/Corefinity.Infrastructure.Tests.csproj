@@ -6,4 +6,8 @@
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- The demonstration answer binder, compiled in rather than referenced so the tool's OpenXml dependency stays out. -->
+    <Compile Include="..\..\tools\Corefinity.SampleGenerator\DemoAnswer.cs" Link="Workflows\DemoAnswer.cs" />
+  </ItemGroup>
 </Project>

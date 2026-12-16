@@ -68,7 +68,7 @@ internal sealed class DemoScenario(TestHost host, ProjectSummary project)
         }
     }
 
-    private async Task<Domain.Common.DocumentRevisionId> RegisterAndExtractAsync(string folder, string file)
+    public async Task<Domain.Common.DocumentRevisionId> RegisterAndExtractAsync(string folder, string file)
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
         while (!File.Exists(Path.Combine(directory!.FullName, "Corefinity.Engineering.sln")))
@@ -132,41 +132,44 @@ internal sealed class DemoScenario(TestHost host, ProjectSummary project)
     /// Plays the add-in for every operation package waiting in to-revit: checks the shared preconditions against the
     /// given live state, "applies" all or nothing, and writes the execution result the add-in would write.
     /// </summary>
-    public IReadOnlyList<OperationPackage> ExecuteAsRevit(Func<ParameterOperation, ObservedTarget> observe, Func<ParameterOperation, string?>? readBack = null)
+    public IReadOnlyList<OperationPackage> ExecuteAsRevit(Func<ParameterOperation, ObservedTarget> observe, Func<ParameterOperation, string?>? readBack = null) =>
+        RespondAsRevit(package =>
+        {
+            var checks = package.Operations.Select(o => (Operation: o, Observed: observe(o), Failure: OperationPreconditions.Check(o, observe(o)))).ToList();
+            if (checks.Any(c => c.Failure is not null))
+            {
+                return (PackageOutcome.Rejected, "Simulated: preconditions failed.", [.. checks.Select(c => c.Failure is { } f
+                    ? new OperationResult(c.Operation.OperationId, f.Outcome, c.Observed.Value, c.Observed.Value, f.Reason)
+                    : new OperationResult(c.Operation.OperationId, OperationOutcome.NotAttempted, c.Observed.Value, c.Observed.Value, "Not attempted."))], package.TargetModel);
+            }
+
+            List<OperationResult> results = [.. checks.Select(c =>
+            {
+                var after = readBack is null ? c.Operation.NewValue : readBack(c.Operation);
+                return after == c.Operation.NewValue
+                    ? new OperationResult(c.Operation.OperationId, OperationOutcome.Completed, c.Observed.Value, after, "Applied and read back.")
+                    : new OperationResult(c.Operation.OperationId, OperationOutcome.Failed, c.Observed.Value, after, $"Read back '{after}'.");
+            })];
+            var outcome = results.All(r => r.Outcome == OperationOutcome.Completed) ? PackageOutcome.Completed : PackageOutcome.PartiallyCompleted;
+            return (outcome, $"Simulated: {outcome}.", results, package.TargetModel with { NumberOfSaves = (package.TargetModel.NumberOfSaves ?? 0) + 1 });
+        });
+
+    /// <summary>Answers every waiting operation package with the result <paramref name="respond"/> builds, as the add-in would write it.</summary>
+    public IReadOnlyList<OperationPackage> RespondAsRevit(
+        Func<OperationPackage, (PackageOutcome Outcome, string Message, IReadOnlyList<OperationResult> Results, RevitModelIdentity? Model)> respond)
     {
         var handled = new List<OperationPackage>();
         foreach (var file in Directory.GetFiles(ToRevit, "revit-operation-package-*.json"))
         {
             var package = JsonSerializer.Deserialize<OperationPackage>(File.ReadAllText(file), ContractJson.Options)!;
-            var checks = package.Operations.Select(o => (Operation: o, Observed: observe(o), Failure: OperationPreconditions.Check(o, observe(o)))).ToList();
-            List<OperationResult> results;
-            PackageOutcome outcome;
-            if (checks.Any(c => c.Failure is not null))
-            {
-                outcome = PackageOutcome.Rejected;
-                results = [.. checks.Select(c => c.Failure is { } f
-                    ? new OperationResult(c.Operation.OperationId, f.Outcome, c.Observed.Value, c.Observed.Value, f.Reason)
-                    : new OperationResult(c.Operation.OperationId, OperationOutcome.NotAttempted, c.Observed.Value, c.Observed.Value, "Not attempted."))];
-            }
-            else
-            {
-                results = [.. checks.Select(c =>
-                {
-                    var after = readBack is null ? c.Operation.NewValue : readBack(c.Operation);
-                    return after == c.Operation.NewValue
-                        ? new OperationResult(c.Operation.OperationId, OperationOutcome.Completed, c.Observed.Value, after, "Applied and read back.")
-                        : new OperationResult(c.Operation.OperationId, OperationOutcome.Failed, c.Observed.Value, after, $"Read back '{after}'.");
-                })];
-                outcome = results.All(r => r.Outcome == OperationOutcome.Completed) ? PackageOutcome.Completed : PackageOutcome.PartiallyCompleted;
-            }
-
+            var (outcome, message, results, model) = respond(package);
             var result = new ExecutionResult(
                 new ContractHeader(RevitContractTypes.ExecutionResult, RevitContractTypes.Version, Guid.NewGuid(), package.Header.ProjectId, Host.Clock.GetUtcNow()),
                 package.Header.PackageId,
                 new RevitHost("2026", "26.0.4.409", "2026.0", "0.1.0"),
-                package.TargetModel with { NumberOfSaves = (package.TargetModel.NumberOfSaves ?? 0) + 1 },
+                model,
                 outcome,
-                $"Simulated: {outcome}.",
+                message,
                 results);
             RevitExchangeFolder.WriteAtomically(FromRevit, RevitExchangeFolder.FileName(result.Header.ContractType, result.Header.PackageId), JsonSerializer.Serialize(result, ContractJson.Options));
             Directory.CreateDirectory(Path.Combine(ToRevit, RevitExchangeFolder.Processed));

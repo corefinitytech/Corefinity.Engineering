@@ -41,3 +41,6 @@ public sealed record EngineeringEntityView(
 
 /// <summary>What a review action changed, in words an engineer can check.</summary>
 public sealed record ReviewOutcome(string Summary);
+
+/// <summary>An attribute most items of a category have and this one does not. Shown for follow-up, never filled in.</summary>
+public sealed record MissingInformationView(string Tag, string Category, string AttributeKey, string Explanation);

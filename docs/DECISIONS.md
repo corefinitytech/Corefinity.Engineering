@@ -248,6 +248,12 @@ with provenance, and never updates approved data. Decisions:
   result can be set aside for review by an engineer. Results are stored as immutable `ExecutionRecord`s; a result
   is imported once.
 
+## D-028 Missing information detection — Proposed (M8)
+Within a category (as the sources name it) of at least three items, an attribute that more than half of the items
+have is expected of all of them; the others are listed with the peers that have it. Computed from proposed and
+accepted values, shown for follow-up and never filled in. It is a deliberately simple, explainable rule, not a
+requirement check; requirement-based checks need customer requirements, which have not been captured.
+
 ---
 
 ## Open items carried from master context §18
