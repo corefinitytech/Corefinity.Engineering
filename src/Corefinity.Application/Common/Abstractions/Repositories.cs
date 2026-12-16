@@ -2,6 +2,7 @@ using Corefinity.Domain.Audit;
 using Corefinity.Domain.Common;
 using Corefinity.Domain.Documents;
 using Corefinity.Domain.Projects;
+using Corefinity.Domain.Sources;
 
 namespace Corefinity.Application.Common.Abstractions;
 
@@ -36,4 +37,15 @@ public interface IAuditLog
     void Record(AuditEvent auditEvent);
 
     Task<IReadOnlyList<AuditEvent>> ListAsync(ProjectId projectId, int maxCount, CancellationToken cancellationToken);
+}
+
+public interface ISourceReferenceRepository
+{
+    void AddRange(IEnumerable<SourceReference> references);
+
+    Task<IReadOnlyList<SourceReference>> ListByRevisionAsync(DocumentRevisionId revisionId, int skip, int take, CancellationToken cancellationToken);
+
+    Task<int> CountByRevisionAsync(DocumentRevisionId revisionId, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<SourceReference>> GetManyAsync(IReadOnlyCollection<SourceReferenceId> ids, CancellationToken cancellationToken);
 }

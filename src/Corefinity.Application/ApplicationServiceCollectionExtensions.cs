@@ -1,5 +1,6 @@
 using Corefinity.Application.Common.Diagnostics;
 using Corefinity.Application.Documents;
+using Corefinity.Application.Extraction;
 using Corefinity.Application.Projects;
 
 using Microsoft.Extensions.DependencyInjection;
@@ -19,6 +20,7 @@ public static class ApplicationServiceCollectionExtensions
         // Use cases hold a unit of work: resolve them in a scope per user action.
         services.TryAddScoped<IProjectService, ProjectService>();
         services.TryAddScoped<IDocumentService, DocumentService>();
+        services.TryAddScoped<IExtractionService, ExtractionService>();
         return services;
     }
 }

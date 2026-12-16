@@ -17,7 +17,7 @@ infrastructure, no plugin framework (master context §4.8).
 | `Corefinity.AI.Contracts` | `net10.0` | AI request/response contracts and their validation. | Empty (M4). |
 | `Corefinity.Application` | `net10.0` | Use cases and the abstractions infrastructure must implement. | `ILocalDataLocation`, `IApplicationEnvironmentService`, `AddCorefinityApplication()`. |
 | `Corefinity.OperationEngine` | `net10.0` | Operation planning, preconditions, approval rules, reconciliation. No Autodesk API. | Empty (M7). |
-| `Corefinity.DocumentProcessing` | `net10.0` | One adapter per input format, returning extraction results with provenance. | Empty (M3). |
+| `Corefinity.DocumentProcessing` | `net10.0` | One adapter per input format, returning extraction results with provenance. | CSV (in-house), XLSX and DOCX (OpenXml SDK) adapters implementing `Contracts.Extraction.IDocumentExtractor`. |
 | `Corefinity.Infrastructure` | `net10.0` | Persistence, file storage, configuration binding and other external concerns. | EF Core/SQLite `CorefinityDbContext` + migrations, `LocalDataLocation`, `AddCorefinityInfrastructure()`. |
 | `Corefinity.Desktop` | `net10.0-windows` | WPF/MVVM presentation and **composition root**. | Generic host, global exception logging, shell window + view model. |
 | `Corefinity.Revit.Addin` | `net10.0-windows` (configurable) | Revit integration boundary. | Project file only (M6). Built via `Corefinity.Revit.sln`. |
@@ -38,6 +38,8 @@ Each contains only an `AssemblyMarker` used by the architecture tests.
                            └── OperationEngine ───┘
                                                   ▲
                          Revit.Addin ─────────────┘   (separate solution; + RevitAPI/RevitAPIUI)
+
+Desktop also references DocumentProcessing, only to register its adapters (composition root).
 ```
 
 Allowed project references, exactly:
@@ -51,13 +53,14 @@ Allowed project references, exactly:
 | OperationEngine | Domain, Contracts |
 | DocumentProcessing | Contracts |
 | Infrastructure | Application, Domain |
-| Desktop | Application, Infrastructure |
+| Desktop | Application, Infrastructure, DocumentProcessing |
 | Revit.Addin | Contracts |
 
 `tests/Corefinity.Architecture.Tests` reads every `src/**/*.csproj` and fails when:
 
 - a project declares a reference outside this table, or a new project has no rule;
-- Domain, Contracts, AI.Contracts, OperationEngine or DocumentProcessing has any NuGet package;
+- Domain, Contracts, AI.Contracts or OperationEngine has any NuGet package, or DocumentProcessing uses any package
+  other than `DocumentFormat.OpenXml` (its compile assets are private, so consumers never see OpenXml types);
 - Application uses any package other than `Microsoft.Extensions.*.Abstractions`;
 - any project other than Desktop sets `UseWPF`/`UseWindowsForms`;
 - any project other than the add-in references Revit/Autodesk assemblies or packages;

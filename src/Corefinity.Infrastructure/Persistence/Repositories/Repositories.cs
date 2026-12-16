@@ -3,6 +3,7 @@ using Corefinity.Domain.Audit;
 using Corefinity.Domain.Common;
 using Corefinity.Domain.Documents;
 using Corefinity.Domain.Projects;
+using Corefinity.Domain.Sources;
 
 using Microsoft.EntityFrameworkCore;
 
@@ -52,4 +53,34 @@ internal sealed class AuditLog(CorefinityDbContext context) : IAuditLog
             .Take(maxCount)
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
+}
+
+internal sealed class SourceReferenceRepository(CorefinityDbContext context) : ISourceReferenceRepository
+{
+    public void AddRange(IEnumerable<SourceReference> references) => context.SourceReferences.AddRange(references);
+
+    public async Task<IReadOnlyList<SourceReference>> ListByRevisionAsync(DocumentRevisionId revisionId, int skip, int take, CancellationToken cancellationToken) =>
+        await context.SourceReferences.AsNoTracking()
+            .Where(s => s.DocumentRevisionId == revisionId)
+            // Document order: by kind, then sheet/table, row, column, paragraph. Casts on a TPH hierarchy
+            // translate to the subclass columns (NULL for other kinds).
+            .OrderBy(s => EF.Property<string>(s, "Kind"))
+            .ThenBy(s => ((SpreadsheetCellReference)s).Worksheet)
+            .ThenBy(s => ((DocumentTableCellReference)s).TableNumber)
+            .ThenBy(s => ((DocumentTableCellReference)s).RowNumber)
+            .ThenBy(s => ((DocumentTableCellReference)s).ColumnNumber)
+            .ThenBy(s => ((SpreadsheetCellReference)s).RowNumber)
+            .ThenBy(s => ((SpreadsheetCellReference)s).ColumnNumber)
+            .ThenBy(s => ((DocumentParagraphReference)s).ParagraphNumber)
+            .ThenBy(s => s.Id)
+            .Skip(skip)
+            .Take(take)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+    public Task<int> CountByRevisionAsync(DocumentRevisionId revisionId, CancellationToken cancellationToken) =>
+        context.SourceReferences.CountAsync(s => s.DocumentRevisionId == revisionId, cancellationToken);
+
+    public async Task<IReadOnlyList<SourceReference>> GetManyAsync(IReadOnlyCollection<SourceReferenceId> ids, CancellationToken cancellationToken) =>
+        await context.SourceReferences.AsNoTracking().Where(s => ids.Contains(s.Id)).ToListAsync(cancellationToken).ConfigureAwait(false);
 }

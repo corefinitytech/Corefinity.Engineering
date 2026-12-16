@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Corefinity.DocumentProcessing\Corefinity.DocumentProcessing.csproj" />
+    <!-- Reuses the sample writers to build edge-case files in memory. -->
+    <ProjectReference Include="..\..\tools\Corefinity.SampleGenerator\Corefinity.SampleGenerator.csproj" />
+  </ItemGroup>
+</Project>

@@ -41,6 +41,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.TryAddScoped<IProjectRepository, ProjectRepository>();
         services.TryAddScoped<IDocumentRepository, DocumentRepository>();
         services.TryAddScoped<IAuditLog, AuditLog>();
+        services.TryAddScoped<ISourceReferenceRepository, SourceReferenceRepository>();
 
         services.TryAddSingleton<IDocumentFileStore, LocalDocumentFileStore>();
         services.TryAddSingleton<ICurrentUser, WindowsCurrentUser>();

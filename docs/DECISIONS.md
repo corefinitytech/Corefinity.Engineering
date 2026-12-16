@@ -144,10 +144,27 @@ summary records (never tracked entities) to the UI. Repositories only for aggreg
 (`IProjectRepository`, `IDocumentRepository`, `IAuditLog`) plus `IUnitOfWork`. No generic repository, no mediator
 library: neither earns its complexity at this size.
 
+## D-023 Document extraction adapters and libraries — Proposed (M3)
+Shape: the adapter interface and its result (`IDocumentExtractor`, `ExtractedContent`) live in
+`Contracts.Extraction`, so DocumentProcessing depends only on Contracts and the Application layer never sees a
+format library. Desktop, as composition root, registers the adapters (dependency table updated). An adapter only
+reports *where text is* (sheet/row/column/header, paragraph/heading path, table cell); one immutable
+`SourceReference` is stored per non-empty cell or paragraph. Interpretation is a later, separate step.
+Libraries: `DocumentFormat.OpenXml` 3.5.1 (MIT, Microsoft, maintained, no native dependencies) for XLSX and DOCX.
+Rejected: EPPlus (Polyform Noncommercial / commercial licence), ClosedXML (MIT but a larger surface than needed
+and builds on OpenXml anyway), NPOI (Apache-2.0, but a heavier port of a Java API). CSV is parsed in-house
+(RFC 4180, ~150 lines, fully tested): CsvHelper (MS-PL/Apache-2.0) would add a package for little gain.
+Its compile assets are private (`PrivateAssets=compile`) so its `DocumentFormat` root namespace never clashes with
+`Domain.Documents.DocumentFormat` in consumers.
+Safety: files are opened read-only from an in-memory copy; formulas and macros are never evaluated; external links
+are never followed; limits on cells, paragraphs and cell length (`ExtractionLimits`) bound memory use. A corrupt or
+mislabelled file marks the revision Failed with the reason; it never crashes the app.
+PDF: not supported yet (stored, marked NotSupported). Choosing a PDF library is a separate decision.
+
 ---
 
 ## Open items carried from master context §18
-- XLSX/CSV and DOCX libraries (M3), PDF library (later), after licence/compatibility checks.
+- PDF library (later), after licence/compatibility checks. XLSX/CSV and DOCX: decided in D-023.
 - Revit communication mechanism beyond JSON packages in the project workspace (M6).
 - Exact domain relationships: initial ones decided in M1 (D-018, D-020, D-021); later concepts per milestone.
 - Future AI provider integration, customer configuration model, multi-user/PostgreSQL migration strategy.

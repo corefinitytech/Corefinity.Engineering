@@ -1,5 +1,7 @@
 using Corefinity.Application;
 using Corefinity.Application.Common.Abstractions;
+using Corefinity.Contracts.Extraction;
+using Corefinity.DocumentProcessing;
 using Corefinity.Infrastructure.DependencyInjection;
 
 using Microsoft.Extensions.Configuration;
@@ -45,6 +47,11 @@ public sealed class TestHost : IAsyncDisposable
             .AddCorefinityApplication()
             .AddCorefinityInfrastructure(configuration)
             .AddSingleton<TimeProvider>(clock);
+        foreach (var extractor in DocumentExtractors.CreateDefault())
+        {
+            services.AddSingleton<IDocumentExtractor>(extractor); // as the desktop composition root does
+        }
+
         configure?.Invoke(services);
         var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
 

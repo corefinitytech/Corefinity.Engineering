@@ -1,0 +1,6 @@
+Tag,Type,Description,Airflow (L/s),Cooling Capacity (kW),Manufacturer
+AHU-01,Air Handling Unit,Level 1 supply,5000,120,Example Air Co
+AHU-02,Air Handling Unit,Level 2 supply,3500,85,Example Air Co
+FCU-01,Fan Coil Unit,Office 1.01,250,4.5,Sample Systems
+FCU-02,Fan Coil Unit,Office 1.02,250,4.5,Sample Systems
+FCU-03,Fan Coil Unit,Meeting 1.03,300,,Sample Systems

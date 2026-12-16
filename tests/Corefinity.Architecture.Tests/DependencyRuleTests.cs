@@ -28,7 +28,7 @@ public class DependencyRuleTests
         { OperationEngine, [Domain, Contracts] },
         { DocumentProcessing, [Contracts] },
         { Infrastructure, [Application, Domain] },
-        { Desktop, [Application, Infrastructure] },
+        { Desktop, [Application, Infrastructure, DocumentProcessing] },
         { RevitAddin, [Contracts] },
     };
 
@@ -54,10 +54,18 @@ public class DependencyRuleTests
     [InlineData(Contracts)]
     [InlineData(AiContracts)]
     [InlineData(OperationEngine)]
-    [InlineData(DocumentProcessing)]
     public void FrameworkFreeProjects_HaveNoPackageReferences(string project)
     {
         Assert.Empty(ProjectGraph.Get(project).PackageReferences);
+    }
+
+    /// <summary>Document adapters may use format libraries, and only those that are approved (D-023).</summary>
+    [Fact]
+    public void DocumentProcessing_UsesOnlyApprovedFormatLibraries()
+    {
+        string[] approved = ["DocumentFormat.OpenXml"];
+
+        Assert.All(ProjectGraph.Get(DocumentProcessing).PackageReferences, p => Assert.Contains(p, approved));
     }
 
     [Fact]

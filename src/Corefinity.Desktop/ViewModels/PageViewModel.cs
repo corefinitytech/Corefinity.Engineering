@@ -39,7 +39,11 @@ public abstract partial class PageViewModel(UseCaseRunner runner) : ObservableOb
         try
         {
             await action().ConfigureAwait(true);
-            StatusMessage = successMessage;
+            if (successMessage is not null)
+            {
+                // Actions may set their own, more specific StatusMessage; only a given message replaces it.
+                StatusMessage = successMessage;
+            }
         }
         catch (Exception ex) when (UseCaseRunner.IsExpected(ex))
         {

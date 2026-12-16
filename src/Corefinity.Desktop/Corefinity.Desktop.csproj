@@ -13,6 +13,8 @@
   <ItemGroup>
     <ProjectReference Include="..\Corefinity.Application\Corefinity.Application.csproj" />
     <ProjectReference Include="..\Corefinity.Infrastructure\Corefinity.Infrastructure.csproj" />
+    <!-- Composition root only: registers the format adapters behind Contracts.IDocumentExtractor. -->
+    <ProjectReference Include="..\Corefinity.DocumentProcessing\Corefinity.DocumentProcessing.csproj" />
   </ItemGroup>
 
   <ItemGroup>

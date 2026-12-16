@@ -5,5 +5,12 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Corefinity.Contracts\Corefinity.Contracts.csproj" />
+    <!-- Open XML SDK (MIT, Microsoft): reads XLSX and DOCX as data. D-023. -->
+    <!-- PrivateAssets=compile: consumers get the runtime DLLs but never see OpenXml types, so its root
+         "DocumentFormat" namespace cannot clash with Corefinity.Domain.Documents.DocumentFormat. -->
+    <PackageReference Include="DocumentFormat.OpenXml" PrivateAssets="compile" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Corefinity.DocumentProcessing.Tests" />
   </ItemGroup>
 </Project>

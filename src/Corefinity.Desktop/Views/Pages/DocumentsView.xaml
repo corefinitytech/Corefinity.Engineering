@@ -26,6 +26,8 @@
                 <RowDefinition Height="*" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="2*" />
             </Grid.RowDefinitions>
             <DataGrid Grid.Row="0" ItemsSource="{Binding Documents}" SelectedItem="{Binding SelectedDocument}">
                 <DataGrid.Columns>
@@ -41,8 +43,12 @@
                        HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"
                        Visibility="{Binding Documents.Count, Converter={StaticResource NullToVisibility}, ConverterParameter=invert, FallbackValue=Collapsed}" />
 
-            <TextBlock Grid.Row="1" Text="Revisions of the selected document" Style="{StaticResource SectionTitle}" Margin="0,12,0,6" />
-            <DataGrid Grid.Row="2" ItemsSource="{Binding SelectedDocument.Revisions}">
+            <DockPanel Grid.Row="1" Margin="0,12,0,6">
+                <Button DockPanel.Dock="Right" Content="Extract selected revision" Command="{Binding ExtractCommand}"
+                        ToolTip="Reads tables and paragraphs from the stored file. Extracted revisions are final." />
+                <TextBlock Text="Revisions of the selected document" Style="{StaticResource SectionTitle}" VerticalAlignment="Center" />
+            </DockPanel>
+            <DataGrid Grid.Row="2" ItemsSource="{Binding SelectedDocument.Revisions}" SelectedItem="{Binding SelectedRevision}">
                 <DataGrid.Columns>
                     <DataGridTextColumn Header="#" Binding="{Binding Number}" Width="40" />
                     <DataGridTextColumn Header="Label" Binding="{Binding Label}" Width="70" />
@@ -52,6 +58,19 @@
                     <DataGridTextColumn Header="Processing" Binding="{Binding ProcessingStatus}" Width="100" />
                     <DataGridTextColumn Header="Message" Binding="{Binding ProcessingMessage}" Width="2*" />
                     <DataGridTextColumn Header="SHA-256" Binding="{Binding ContentHash}" Width="*" FontFamily="Consolas" />
+                </DataGrid.Columns>
+            </DataGrid>
+
+            <StackPanel Grid.Row="3" Margin="0,12,0,6">
+                <TextBlock Text="Source references (what was read, and exactly where)" Style="{StaticResource SectionTitle}" />
+                <TextBlock Text="{Binding SourceReferencesCaption}" Style="{StaticResource Muted}" />
+            </StackPanel>
+            <DataGrid Grid.Row="4" ItemsSource="{Binding SourceReferences}">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="Kind" Binding="{Binding Kind}" Width="80" />
+                    <DataGridTextColumn Header="Location" Binding="{Binding Location}" Width="2*" />
+                    <DataGridTextColumn Header="Column header" Binding="{Binding ColumnHeader}" Width="*" />
+                    <DataGridTextColumn Header="Text" Binding="{Binding Text}" Width="3*" />
                 </DataGrid.Columns>
             </DataGrid>
         </Grid>

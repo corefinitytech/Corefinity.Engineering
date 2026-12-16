@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <ProjectReference Include="..\..\src\Corefinity.Infrastructure\Corefinity.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Corefinity.DocumentProcessing\Corefinity.DocumentProcessing.csproj" />
     <PackageReference Include="Microsoft.Extensions.Configuration" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />

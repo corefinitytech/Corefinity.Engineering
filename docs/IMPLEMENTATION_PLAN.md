@@ -56,6 +56,29 @@ Delivered:
 Verified: Release build 0 warnings; all tests pass; `dotnet format` clean; the desktop app starts, applies
 migrations and writes filtered file logs. Not verified by automation: clicking through the WPF screens.
 
-## Milestones 3–8
-Document ingestion (CSV/XLSX, DOCX), AI contracts and engineering data, conflicts and review, Revit integration,
+## Milestone 3 — Document ingestion (CSV, XLSX, DOCX) ✅ (2026-12-16)
+
+Delivered:
+- Contracts: `Extraction` — `IDocumentExtractor`, the format-neutral `ExtractedContent` result (tables, rows, cells,
+  paragraphs with heading paths, warnings), `DocumentExtractionException`, `ExtractionLimits`.
+- DocumentProcessing: `CsvExtractor` (RFC 4180, in-house; BOM/UTF-8 with Latin-1 fallback warning; `,` `;` tab
+  detection), `XlsxExtractor` and `DocxExtractor` on `DocumentFormat.OpenXml` 3.5.1 (MIT). Read-only, never
+  evaluate formulas or macros, never follow external links; anything not read is reported as a warning.
+- Application: `IExtractionService` (extract a revision; list its source references with paging). Revisions move
+  to Extracted / Failed / NotSupported with a stored message and an audit event. Extracted is final; Failed and
+  NotSupported may be retried.
+- Desktop: extraction runs automatically after each import; "Extract selected revision" retries; a source
+  reference grid shows every cell/paragraph read with its exact location and column header.
+- `tools/Corefinity.SampleGenerator` writes the synthetic samples (`samples/`), also used by tests.
+- Tests: new `Corefinity.DocumentProcessing.Tests` (CSV edge cases, XLSX, DOCX, the committed samples);
+  extraction workflows against the real composition (CSV, XLSX, DOCX, PDF not supported, corrupt file, retry,
+  paging, audit). Decision D-023.
+
+Verified on Windows: Release build 0 warnings; 170/170 tests; `dotnet format` clean.
+Limitations: PDF, scanned documents and drawings are stored but not interpreted. XLSX formulas are read from their
+cached value only (a formula never calculated by Excel yields a warning, not a value). Merged cells are reported,
+not expanded. Extraction finds *where text is*; deciding what it *means* (tags, attributes) is M4.
+
+## Milestones 4–8
+AI contracts and engineering data, conflicts and review, Revit integration,
 operations, demonstration and hardening. See master context §16.
