@@ -44,6 +44,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         new("Projects", typeof(ProjectsViewModel), false),
         new("Documents", typeof(DocumentsViewModel), true),
         new("Engineering Data", typeof(EngineeringDataViewModel), true),
+        new("Review Changes", typeof(ChangesViewModel), true),
         new("Conflicts and Reviews", typeof(ReviewsViewModel), true),
         new("Revit Model", typeof(RevitModelViewModel), true),
         new("Model Operations", typeof(OperationsViewModel), true),

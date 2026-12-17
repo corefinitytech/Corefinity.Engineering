@@ -20,6 +20,12 @@ public enum ConflictResolution
 
     /// <summary>Engineers rejected values until at most one remained; that one still needs its own review.</summary>
     RejectedToOneValue = 2,
+
+    /// <summary>An engineer typed a final value, with a reason, instead of confirming one of the competing values (D-029).</summary>
+    EngineerValue = 3,
+
+    /// <summary>An engineer denied the change: every competing value was rejected and the attribute was left as it was.</summary>
+    Denied = 4,
 }
 
 /// <summary>
@@ -144,6 +150,20 @@ public sealed class Conflict : Entity<ConflictId>
     {
         EnsureOpen();
         Close(ConflictResolution.RejectedToOneValue, reviewer, comment, at);
+    }
+
+    /// <summary>Closes the conflict with a value the engineer typed; the reason is required and kept as the note.</summary>
+    public void ResolveByEngineerValue(string reviewer, string reason, DateTimeOffset at)
+    {
+        EnsureOpen();
+        Close(ConflictResolution.EngineerValue, reviewer, Guard.RequiredText(reason, "Reason", NoteMaxLength), at);
+    }
+
+    /// <summary>Closes the conflict because the engineer denied the change.</summary>
+    public void ResolveByDenial(string reviewer, string? comment, DateTimeOffset at)
+    {
+        EnsureOpen();
+        Close(ConflictResolution.Denied, reviewer, comment, at);
     }
 
     /// <summary>Records why the engineer leaves the conflict open (master specification §15, step 6).</summary>

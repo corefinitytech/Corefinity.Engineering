@@ -965,6 +965,44 @@ namespace Corefinity.Infrastructure.Persistence.Migrations
                     b.ToTable("Projects", (string)null);
                 });
 
+            modelBuilder.Entity("Corefinity.Domain.Reviews.ReviewMark", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("AttributeKey")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("MarkedAtUtc")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("MarkedBy")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("NormalizedTag")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProjectId", "NormalizedTag", "AttributeKey")
+                        .IsUnique();
+
+                    b.ToTable("ReviewMarks", (string)null);
+                });
+
             modelBuilder.Entity("Corefinity.Domain.Sources.SourceReference", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1164,6 +1202,14 @@ namespace Corefinity.Infrastructure.Persistence.Migrations
 
                             b1.Property<string>("Key")
                                 .HasMaxLength(64)
+                                .HasColumnType("TEXT");
+
+                            b1.Property<string>("Reason")
+                                .HasMaxLength(2000)
+                                .HasColumnType("TEXT");
+
+                            b1.Property<string>("SetBy")
+                                .HasMaxLength(200)
                                 .HasColumnType("TEXT");
 
                             b1.Property<long>("UpdatedAtUtc")
@@ -1589,6 +1635,15 @@ namespace Corefinity.Infrastructure.Persistence.Migrations
                 });
 
             modelBuilder.Entity("Corefinity.Domain.Operations.ParameterMapping", b =>
+                {
+                    b.HasOne("Corefinity.Domain.Projects.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Corefinity.Domain.Reviews.ReviewMark", b =>
                 {
                     b.HasOne("Corefinity.Domain.Projects.Project", null)
                         .WithMany()

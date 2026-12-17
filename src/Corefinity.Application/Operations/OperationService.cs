@@ -127,7 +127,13 @@ internal sealed partial class OperationService(
         var accepted = (await interpretationViews.ListAsync(projectId, cancellationToken).ConfigureAwait(false)).Where(v => v.Status == InterpretationStatus.Accepted).ToList();
         ValueBasis Basis(EngineeringEntity entity, AttributeKey key)
         {
-            var value = entity.FindAttribute(key)!.Value.ToString();
+            var attribute = entity.FindAttribute(key)!;
+            if (attribute.IsEngineerValue)
+            {
+                return new ValueBasis(null, $"Final value typed by {attribute.SetBy} (no document states it): {attribute.Reason}");
+            }
+
+            var value = attribute.Value.ToString();
             var basis = accepted.Where(v => v.NormalizedTag == entity.NormalizedTag && v.AttributeKey == key.Value && v.Value == value)
                 .OrderByDescending(v => v.ReviewedAtUtc).FirstOrDefault();
             return basis is null

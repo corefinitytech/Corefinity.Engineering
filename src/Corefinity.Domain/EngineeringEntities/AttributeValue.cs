@@ -46,6 +46,25 @@ public sealed record AttributeValue
     public static AttributeValue FromBoolean(bool value) =>
         new(AttributeValueKind.Boolean, null, null, value, null);
 
+    /// <summary>
+    /// Reads a value an engineer typed: a number with an optional unit (<c>5000 L/s</c>, invariant culture) becomes a
+    /// number, anything else is text. The inverse of <see cref="ToString"/> for numbers and text.
+    /// </summary>
+    public static AttributeValue Parse(string? typed)
+    {
+        var text = Guard.RequiredText(typed, "Value", TextMaxLength);
+        var space = text.IndexOf(' ', StringComparison.Ordinal);
+        var numberPart = space < 0 ? text : text[..space];
+        var unitPart = space < 0 ? null : text[(space + 1)..].Trim();
+        if (decimal.TryParse(numberPart, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var number)
+            && (unitPart is null || (unitPart.Length is > 0 and <= UnitMaxLength && !unitPart.Any(char.IsWhiteSpace))))
+        {
+            return FromNumber(number, unitPart);
+        }
+
+        return FromText(text);
+    }
+
     /// <summary>Re-creates a value from stored columns, validating that they are consistent.</summary>
     public static AttributeValue Restore(AttributeValueKind kind, string? text, decimal? number, bool? boolean, string? unit) =>
         kind switch

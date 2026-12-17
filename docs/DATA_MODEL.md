@@ -78,6 +78,14 @@ Attributes are rows in `EntityAttributes`, keyed by (`EngineeringEntityId`, `Key
 
 Numbers compare exactly and **without unit conversion**: `5000 L/s` ≠ `18000 m3/h` until an engineer decides.
 
+`SetBy` and `Reason` (both null, or both set) mark a value an engineer typed on the Review Changes screen because no
+document states it (D-029). A value confirmed from a document clears them.
+
+### ReviewMark (D-029)
+`ReviewMarks`: project, normalized tag, attribute key, who marked it, when, optional note. One per (project, tag,
+attribute), unique index. A mark flags a pending change to come back to and changes no value; approving or denying
+the change removes it. Marking and unmarking are in the audit trail.
+
 ### ContractImport, Observation, Interpretation (M4, D-024)
 - `ContractImport`: one row per package file the user imported, accepted or rejected: contract type, schema
   version, package id, file name, SHA-256, who/when, producer, item count, and the summary or the rejection reasons.
@@ -93,7 +101,7 @@ Nothing in an imported package creates or changes an `EngineeringEntity`.
 
 ### Conflict (M5, D-025)
 `Conflicts`: tag (+ normalized), attribute key, status (`Open`/`Resolved`), detection time, resolution
-(`ValueConfirmed`/`RejectedToOneValue`), confirmed interpretation, resolver and time, and the latest note.
+(`ValueConfirmed`/`RejectedToOneValue`/`EngineerValue`/`Denied`), confirmed interpretation, resolver and time, and the latest note.
 Competing interpretations are in `ConflictInterpretations`. A filtered unique index allows one open conflict per
 (project, tag, attribute). Conflicts never delete or change the interpretations they group.
 

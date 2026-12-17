@@ -42,6 +42,8 @@ build (with the Revit side simulated), so the script below and the code cannot d
    cooling-capacity.
 6. **Engineer review.** Type a note and *Leave unresolved (save note)*; then select 5500 L/s and *Confirm selected
    value*. The conflict is resolved, 5000 L/s is superseded (kept, not deleted) and AHU-01 becomes a confirmed entity.
+   The same can be done on the **Review Changes** page (D-029): the AHU-01 airflow card lists both values with their
+   sources; press *Use* on 5500 L/s and *Approve*. *Mark* flags a card to come back to; *Deny* keeps the current value.
 7. **Read the model.** Revit Model page: *Request snapshot from Revit*. In Revit the add-in answers (or press
    *Corefinity > Process requests*). *Receive from Revit*, then *Link all suggested (Mark = tag)*: AHU-01 is linked.
 8. **Prepare.** Model Operations page, *Parameter mappings*: attribute `airflow`, Revit parameter `CF_Airflow`,

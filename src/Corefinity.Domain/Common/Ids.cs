@@ -223,3 +223,16 @@ public readonly record struct ExecutionRecordId : IStronglyTypedId<ExecutionReco
 
     public override string ToString() => Value.ToString();
 }
+
+public readonly record struct ReviewMarkId : IStronglyTypedId<ReviewMarkId>
+{
+    public ReviewMarkId(Guid value) => Value = StronglyTypedId.Require(value, nameof(ReviewMarkId));
+
+    public Guid Value { get; }
+
+    public static ReviewMarkId New() => new(StronglyTypedId.NewValue());
+
+    public static ReviewMarkId From(Guid value) => new(value);
+
+    public override string ToString() => Value.ToString();
+}

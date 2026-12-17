@@ -117,6 +117,7 @@ public partial class App
         builder.Services.AddSingleton<DocumentsViewModel>();
         builder.Services.AddSingleton<EngineeringDataViewModel>();
         builder.Services.AddSingleton<ReviewsViewModel>();
+        builder.Services.AddSingleton<ChangesViewModel>();
         builder.Services.AddSingleton<RevitModelViewModel>();
         builder.Services.AddSingleton<OperationsViewModel>();
 

@@ -82,7 +82,16 @@ public sealed class EngineeringEntity : Entity<EngineeringEntityId>
     public AttributeEntry? FindAttribute(AttributeKey key) => _attributes.FirstOrDefault(a => a.Key == key);
 
     /// <summary>Adds or replaces the value of an attribute. Returns the attribute.</summary>
-    public AttributeEntry SetAttribute(AttributeKey key, AttributeValue value, DateTimeOffset nowUtc)
+    public AttributeEntry SetAttribute(AttributeKey key, AttributeValue value, DateTimeOffset nowUtc) => SetAttribute(key, value, nowUtc, null);
+
+    /// <summary>Adds or replaces an attribute with a value an engineer typed, recording who and why (D-029).</summary>
+    public AttributeEntry SetEngineerValue(AttributeKey key, AttributeValue value, EngineerDecision decision, DateTimeOffset nowUtc)
+    {
+        ArgumentNullException.ThrowIfNull(decision);
+        return SetAttribute(key, value, nowUtc, decision);
+    }
+
+    private AttributeEntry SetAttribute(AttributeKey key, AttributeValue value, DateTimeOffset nowUtc, EngineerDecision? decision)
     {
         ArgumentNullException.ThrowIfNull(key);
         ArgumentNullException.ThrowIfNull(value);
@@ -91,12 +100,12 @@ public sealed class EngineeringEntity : Entity<EngineeringEntityId>
         var existing = FindAttribute(key);
         if (existing is null)
         {
-            existing = new AttributeEntry(key, value, now);
+            existing = new AttributeEntry(key, value, now, decision);
             _attributes.Add(existing);
         }
         else
         {
-            existing.Update(value, now);
+            existing.Update(value, now, decision);
         }
 
         return existing;

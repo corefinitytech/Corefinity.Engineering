@@ -27,6 +27,7 @@ public static class ApplicationServiceCollectionExtensions
         services.TryAddScoped<IObservationPackageService, ObservationPackageService>();
         services.TryAddScoped<InterpretationViewBuilder>();
         services.TryAddScoped<IReviewService, ReviewService>();
+        services.TryAddScoped<IChangeReviewService, ChangeReviewService>();
         services.TryAddScoped<IRevitIntegrationService, RevitIntegrationService>();
         services.TryAddScoped<IOperationService, OperationService>();
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IRevitResponseHandler, ExecutionResultHandler>());

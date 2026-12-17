@@ -8,6 +8,7 @@ using Corefinity.Domain.Models;
 using Corefinity.Domain.Observations;
 using Corefinity.Domain.Operations;
 using Corefinity.Domain.Projects;
+using Corefinity.Domain.Reviews;
 using Corefinity.Domain.Sources;
 
 using Microsoft.EntityFrameworkCore;
@@ -213,6 +214,19 @@ internal sealed class ModelReferenceRepository(CorefinityDbContext context) : IM
 
     public async Task<IReadOnlyList<ModelReference>> ListByProjectAsync(ProjectId projectId, CancellationToken cancellationToken) =>
         await context.ModelReferences.AsNoTracking().Where(r => r.ProjectId == projectId).ToListAsync(cancellationToken).ConfigureAwait(false);
+}
+
+internal sealed class ReviewMarkRepository(CorefinityDbContext context) : IReviewMarkRepository
+{
+    public void Add(ReviewMark mark) => context.ReviewMarks.Add(mark);
+
+    public void Remove(ReviewMark mark) => context.ReviewMarks.Remove(mark);
+
+    public Task<ReviewMark?> FindAsync(ProjectId projectId, string normalizedTag, AttributeKey attributeKey, CancellationToken cancellationToken) =>
+        context.ReviewMarks.SingleOrDefaultAsync(m => m.ProjectId == projectId && m.NormalizedTag == normalizedTag && m.AttributeKey == attributeKey, cancellationToken);
+
+    public async Task<IReadOnlyList<ReviewMark>> ListByProjectAsync(ProjectId projectId, CancellationToken cancellationToken) =>
+        await context.ReviewMarks.AsNoTracking().Where(m => m.ProjectId == projectId).ToListAsync(cancellationToken).ConfigureAwait(false);
 }
 
 internal sealed class ParameterMappingRepository(CorefinityDbContext context) : IParameterMappingRepository

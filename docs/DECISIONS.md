@@ -254,6 +254,21 @@ have is expected of all of them; the others are listed with the peers that have 
 accepted values, shown for follow-up and never filled in. It is a deliberately simple, explainable rule, not a
 requirement check; requirement-based checks need customer requirements, which have not been captured.
 
+## D-029 Review Changes screen: approve, deny, mark and final value — Accepted (requested by the owner, 2026-12-17)
+The owner asked for pending values to be reviewed as a list of changes rather than highlighted rows: each change
+shows *current → proposed* with **Approve** and **Deny** buttons (like a permission prompt) and a **Mark** button;
+where documents disagree, every competing value is listed against its source references, with an editable
+**Final value** field.
+- **Approve** writes the final value. If a document states it, it is confirmed through the normal path (D-025), so it
+  keeps its sources. If no document states it, a **reason is required**; the value is stored with who typed it and
+  why (`EntityAttributes.SetBy`/`Reason`), every competing value is superseded (kept), the conflict is resolved as
+  `EngineerValue`, and Model Operations shows "typed by … (no document states it): reason" as its basis.
+- **Deny** rejects every proposed value; the current value is kept; a conflict left with fewer than two live values
+  is resolved as `Denied`.
+- **Mark** (our reading of the owner's "mark button": a flag to come back to a change) changes no value; Approve or
+  Deny removes it.
+- The Conflicts and Reviews page stays for history and notes. Nothing on this screen touches a Revit model.
+
 ---
 
 ## Open items carried from master context §18

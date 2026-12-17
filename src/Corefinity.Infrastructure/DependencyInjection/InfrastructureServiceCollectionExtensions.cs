@@ -53,6 +53,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.TryAddScoped<IModelSnapshotRepository, ModelSnapshotRepository>();
         services.TryAddScoped<IModelReferenceRepository, ModelReferenceRepository>();
         services.TryAddScoped<IParameterMappingRepository, ParameterMappingRepository>();
+        services.TryAddScoped<IReviewMarkRepository, ReviewMarkRepository>();
         services.TryAddScoped<IModelOperationRepository, ModelOperationRepository>();
         services.TryAddScoped<IExecutionRecordRepository, ExecutionRecordRepository>();
 

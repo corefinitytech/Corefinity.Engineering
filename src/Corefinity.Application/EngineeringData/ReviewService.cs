@@ -191,7 +191,8 @@ internal sealed partial class ReviewService(
                         .Select(a => new ConfirmedAttributeView(a.Key.Value, a.Value.ToString(), a.UpdatedAtUtc,
                             accepted.Where(v => v.NormalizedTag == e.NormalizedTag && v.AttributeKey == a.Key.Value && v.Value == a.Value.ToString())
                                 .OrderByDescending(v => v.ReviewedAtUtc)
-                                .FirstOrDefault())),
+                                .FirstOrDefault(),
+                            a.IsEngineerValue ? $"Typed by {a.SetBy} (no document states it): {a.Reason}" : null)),
                 ])),
         ];
     }

@@ -35,6 +35,9 @@ internal sealed class EngineeringEntityConfiguration : IEntityTypeConfiguration<
                 .HasConversion(key => key.Value, value => AttributeKey.Create(value))
                 .HasMaxLength(AttributeKey.MaxLength);
             attribute.HasKey("EngineeringEntityId", nameof(AttributeEntry.Key));
+            attribute.Property(a => a.SetBy).HasMaxLength(AttributeEntry.SetByMaxLength);
+            attribute.Property(a => a.Reason).HasMaxLength(AttributeEntry.ReasonMaxLength);
+            attribute.Ignore(a => a.IsEngineerValue);
             attribute.OwnsOne(a => a.Value, value =>
             {
                 value.Property(v => v.Kind).HasColumnName("ValueKind").IsRequired();

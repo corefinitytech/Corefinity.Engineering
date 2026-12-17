@@ -7,6 +7,7 @@ using Corefinity.Domain.Models;
 using Corefinity.Domain.Observations;
 using Corefinity.Domain.Operations;
 using Corefinity.Domain.Projects;
+using Corefinity.Domain.Reviews;
 using Corefinity.Domain.Sources;
 using Corefinity.Infrastructure.Persistence.Conversions;
 
@@ -49,6 +50,8 @@ public sealed class CorefinityDbContext(DbContextOptions<CorefinityDbContext> op
     public DbSet<ModelReference> ModelReferences => Set<ModelReference>();
 
     public DbSet<ParameterMapping> ParameterMappings => Set<ParameterMapping>();
+
+    public DbSet<ReviewMark> ReviewMarks => Set<ReviewMark>();
 
     public DbSet<ModelOperation> ModelOperations => Set<ModelOperation>();
 

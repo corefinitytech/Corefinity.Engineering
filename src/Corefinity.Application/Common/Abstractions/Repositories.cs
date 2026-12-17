@@ -7,6 +7,7 @@ using Corefinity.Domain.Models;
 using Corefinity.Domain.Observations;
 using Corefinity.Domain.Operations;
 using Corefinity.Domain.Projects;
+using Corefinity.Domain.Reviews;
 using Corefinity.Domain.Sources;
 
 namespace Corefinity.Application.Common.Abstractions;
@@ -146,6 +147,18 @@ public interface IModelReferenceRepository
     Task<IReadOnlyList<ModelReference>> ListLinkedAsync(RevitModelId modelId, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<ModelReference>> ListByProjectAsync(ProjectId projectId, CancellationToken cancellationToken);
+}
+
+public interface IReviewMarkRepository
+{
+    void Add(ReviewMark mark);
+
+    void Remove(ReviewMark mark);
+
+    /// <summary>Tracked.</summary>
+    Task<ReviewMark?> FindAsync(ProjectId projectId, string normalizedTag, AttributeKey attributeKey, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<ReviewMark>> ListByProjectAsync(ProjectId projectId, CancellationToken cancellationToken);
 }
 
 public interface IParameterMappingRepository

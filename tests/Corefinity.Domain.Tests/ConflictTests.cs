@@ -82,6 +82,29 @@ public class ConflictTests
     }
 
     [Fact]
+    public void EngineerValue_NeedsAReason_AndKeepsItAsTheNote()
+    {
+        var conflict = Conflict.Open([Propose("AHU-01", "airflow", 5000), Propose("AHU-01", "airflow", 5500)], Now);
+
+        Assert.Throws<DomainException>(() => conflict.ResolveByEngineerValue("engineer", " ", Now));
+        conflict.ResolveByEngineerValue("engineer", "Designer email", Now.AddMinutes(1));
+
+        Assert.Equal((ConflictStatus.Resolved, ConflictResolution.EngineerValue, "Designer email", null),
+            (conflict.Status, conflict.Resolution, conflict.Note, conflict.ConfirmedInterpretationId));
+    }
+
+    [Fact]
+    public void Denial_ClosesTheConflict()
+    {
+        var conflict = Conflict.Open([Propose("AHU-01", "airflow", 5000), Propose("AHU-01", "airflow", 5500)], Now);
+
+        conflict.ResolveByDenial("engineer", null, Now.AddMinutes(1));
+
+        Assert.Equal((ConflictStatus.Resolved, ConflictResolution.Denied), (conflict.Status, conflict.Resolution));
+        Assert.Throws<DomainException>(() => conflict.ResolveByDenial("engineer", null, Now.AddMinutes(2)));
+    }
+
+    [Fact]
     public void ConfirmedValue_MustBeAMember()
     {
         var conflict = Conflict.Open([Propose("AHU-01", "airflow", 5000), Propose("AHU-01", "airflow", 5500)], Now);
