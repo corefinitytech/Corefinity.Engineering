@@ -1,0 +1,183 @@
+<UserControl x:Class="Corefinity.Desktop.Views.Pages.HvacBuilderView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:Corefinity.Desktop.ViewModels.Pages"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance Type=vm:HvacBuilderViewModel}">
+    <DockPanel>
+        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+            <TextBlock Text="HVAC builder" Style="{StaticResource PageTitle}" />
+            <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap"
+                       Text="Builds equipment, air terminals and ducts in a Revit model from a DWG plan. 1: read the drawing. 2: say which blocks and layers become which Revit types (rules). 3: make a build plan, approve it and send it; the Corefinity add-in creates everything in one transaction. Families must already be loaded in the model." />
+        </StackPanel>
+        <ContentControl DockPanel.Dock="Top" Content="{Binding}" ContentTemplate="{StaticResource PageMessages}" Focusable="False" />
+
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8" IsEnabled="{Binding ProjectContext.HasProject}">
+            <TextBlock DockPanel.Dock="Left" Text="Revit model:" VerticalAlignment="Center" Style="{StaticResource Muted}" Margin="0,0,6,0" />
+            <ComboBox DockPanel.Dock="Left" Width="260" ItemsSource="{Binding Models}" SelectedItem="{Binding SelectedModel}" DisplayMemberPath="Title" />
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button Content="Request catalog from Revit" Command="{Binding RequestCatalogCommand}" />
+                <Button Content="Receive from Revit" Command="{Binding ReceiveCommand}" />
+            </StackPanel>
+            <TextBlock Text="{Binding CatalogInfo}" Style="{StaticResource Muted}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="10,0" />
+        </DockPanel>
+
+        <TabControl IsEnabled="{Binding ProjectContext.HasProject}">
+            <TabItem Header="1 · Drawing">
+                <DockPanel Margin="8">
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <Button Content="Choose DWG…" Command="{Binding ChooseDrawingCommand}" Style="{StaticResource PrimaryButton}" />
+                            <Button Content="Read again" Command="{Binding ReadDrawingAgainCommand}" />
+                        </StackPanel>
+                        <TextBox Text="{Binding DrawingPath, UpdateSourceTrigger=PropertyChanged}" VerticalContentAlignment="Center" Margin="0,0,8,0" />
+                    </DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Text="{Binding DrawingInfo}" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,8" />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="3*" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="2*" />
+                        </Grid.ColumnDefinitions>
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Top" Text="Blocks (select one to make a rule)" Style="{StaticResource SectionTitle}" Margin="0,0,0,6" />
+                            <DataGrid ItemsSource="{Binding Blocks}" SelectedItem="{Binding SelectedBlock}">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Block" Binding="{Binding Name}" Width="2*" />
+                                    <DataGridTextColumn Header="Layer" Binding="{Binding Layers}" Width="*" />
+                                    <DataGridTextColumn Header="Count" Binding="{Binding Count}" Width="60" />
+                                    <DataGridTextColumn Header="Attributes" Binding="{Binding Attributes}" Width="*" />
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </DockPanel>
+                        <DockPanel Grid.Column="2">
+                            <TextBlock DockPanel.Dock="Top" Text="Line layers (select one for a duct rule)" Style="{StaticResource SectionTitle}" Margin="0,0,0,6" />
+                            <DataGrid ItemsSource="{Binding LineLayers}" SelectedItem="{Binding SelectedLineLayer}">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Layer" Binding="{Binding Layer}" Width="*" />
+                                    <DataGridTextColumn Header="Lines" Binding="{Binding LineCount}" Width="60" />
+                                    <DataGridTextColumn Header="Length (m)" Binding="{Binding LengthMetres}" Width="80" />
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </DockPanel>
+                    </Grid>
+                </DockPanel>
+            </TabItem>
+
+            <TabItem Header="2 · Rules">
+                <Grid Margin="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="3*" />
+                        <ColumnDefinition Width="12" />
+                        <ColumnDefinition Width="2*" MinWidth="320" />
+                    </Grid.ColumnDefinitions>
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Top" Text="Rules of this project" Style="{StaticResource SectionTitle}" Margin="0,0,0,6" />
+                        <DataGrid ItemsSource="{Binding Rules}" SelectedItem="{Binding SelectedRule}">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Kind" Binding="{Binding KindText}" Width="90" />
+                                <DataGridTextColumn Header="Block / layer" Binding="{Binding Source}" Width="*" />
+                                <DataGridTextColumn Header="Revit type" Binding="{Binding Target}" Width="2*" />
+                                <DataGridTextColumn Header="Height (mm)" Binding="{Binding OffsetMm}" Width="85" />
+                                <DataGridTextColumn Header="Tag prefix" Binding="{Binding TagPrefix}" Width="70" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </DockPanel>
+                    <Border Grid.Column="2" Style="{StaticResource Card}">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <StackPanel>
+                                <TextBlock Text="Rule" Style="{StaticResource SectionTitle}" Margin="0,0,0,6" />
+                                <TextBlock Text="Kind" Style="{StaticResource FieldLabel}" />
+                                <ComboBox ItemsSource="{Binding Kinds}" SelectedItem="{Binding RuleKind}" />
+                                <TextBlock Text="Block name (equipment, air terminal) or layer (duct)" Style="{StaticResource FieldLabel}" />
+                                <TextBox Text="{Binding RuleSource, UpdateSourceTrigger=PropertyChanged}" />
+                                <StackPanel Visibility="{Binding IsInstanceRule, Converter={StaticResource BoolToVisibility}}">
+                                    <TextBlock Text="Revit family (loaded in the model)" Style="{StaticResource FieldLabel}" />
+                                    <ComboBox IsEditable="True" ItemsSource="{Binding FamilyNames}" Text="{Binding RuleFamily, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBlock Text="Family type" Style="{StaticResource FieldLabel}" />
+                                    <ComboBox IsEditable="True" ItemsSource="{Binding TypeNames}" Text="{Binding RuleType, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBlock Text="Tag prefix for items without a tag (optional, e.g. SD)" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Text="{Binding RulePrefix, UpdateSourceTrigger=PropertyChanged}" />
+                                </StackPanel>
+                                <StackPanel Visibility="{Binding IsDuctRule, Converter={StaticResource BoolToVisibility}}">
+                                    <TextBlock Text="Duct type" Style="{StaticResource FieldLabel}" />
+                                    <ComboBox IsEditable="True" ItemsSource="{Binding TypeNames}" Text="{Binding RuleType, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBlock Text="Duct system type" Style="{StaticResource FieldLabel}" />
+                                    <ComboBox IsEditable="True" ItemsSource="{Binding SystemNames}" Text="{Binding RuleSystem, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBlock Text="Rectangular: width x height (mm)" Style="{StaticResource FieldLabel}" />
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBox Width="80" Text="{Binding RuleWidth, UpdateSourceTrigger=PropertyChanged}" />
+                                        <TextBlock Text=" x " VerticalAlignment="Center" />
+                                        <TextBox Width="80" Text="{Binding RuleHeight, UpdateSourceTrigger=PropertyChanged}" />
+                                    </StackPanel>
+                                    <TextBlock Text="or round: diameter (mm)" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Width="80" HorizontalAlignment="Left" Text="{Binding RuleDiameter, UpdateSourceTrigger=PropertyChanged}" />
+                                </StackPanel>
+                                <TextBlock Text="Height above the level (mm): instance elevation, or duct centreline" Style="{StaticResource FieldLabel}" />
+                                <TextBox Width="100" HorizontalAlignment="Left" Text="{Binding RuleOffset, UpdateSourceTrigger=PropertyChanged}" />
+                                <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                    <Button Content="Save rule" Command="{Binding SaveRuleCommand}" Style="{StaticResource PrimaryButton}" />
+                                    <Button Content="New" Command="{Binding NewRuleCommand}" />
+                                    <Button Content="Delete" Command="{Binding DeleteRuleCommand}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Border>
+                </Grid>
+            </TabItem>
+
+            <TabItem Header="3 · Build plans">
+                <DockPanel Margin="8">
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                        <TextBlock Text="Level:" VerticalAlignment="Center" Style="{StaticResource Muted}" Margin="0,0,6,0" />
+                        <ComboBox Width="160" IsEditable="True" ItemsSource="{Binding Levels}" Text="{Binding LevelName, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBlock Text="Drawing origin in the model (mm) X:" VerticalAlignment="Center" Style="{StaticResource Muted}" Margin="12,0,6,0" />
+                        <TextBox Width="80" Text="{Binding OriginX, UpdateSourceTrigger=PropertyChanged}" VerticalContentAlignment="Center" />
+                        <TextBlock Text="Y:" VerticalAlignment="Center" Style="{StaticResource Muted}" Margin="6,0,6,0" />
+                        <TextBox Width="80" Text="{Binding OriginY, UpdateSourceTrigger=PropertyChanged}" VerticalContentAlignment="Center" />
+                        <Button Content="Make build plan from the drawing" Command="{Binding CreatePlanCommand}" Style="{StaticResource PrimaryButton}" Margin="12,0,0,0" HorizontalAlignment="Left" />
+                    </DockPanel>
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <DataGrid ItemsSource="{Binding Plans}" SelectedItem="{Binding SelectedPlan}" MaxHeight="150">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Created" Binding="{Binding CreatedAtUtc, Converter={StaticResource LocalTime}}" Width="120" />
+                                <DataGridTextColumn Header="Drawing" Binding="{Binding DrawingName}" Width="*" />
+                                <DataGridTextColumn Header="Model" Binding="{Binding ModelTitle}" Width="*" />
+                                <DataGridTextColumn Header="Level" Binding="{Binding LevelName}" Width="80" />
+                                <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="120" />
+                                <DataGridTextColumn Header="Contents" Binding="{Binding Contents}" Width="2*" />
+                                <DataGridTextColumn Header="Result" Binding="{Binding ResultMessage}" Width="2*" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,8,0,0">
+                            <Button Content="Approve" Command="{Binding ApproveCommand}" Style="{StaticResource PrimaryButton}" />
+                            <Button Content="Send to Revit" Command="{Binding SendCommand}" />
+                            <Button Content="Discard" Command="{Binding DiscardCommand}" />
+                        </StackPanel>
+                        <TextBlock Grid.Row="2" Text="{Binding PlanNotes}" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,6,0,6" />
+                        <DataGrid Grid.Row="3" ItemsSource="{Binding Items}">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="#" Binding="{Binding Sequence}" Width="40" />
+                                <DataGridTextColumn Header="Kind" Binding="{Binding Kind}" Width="90" />
+                                <DataGridTextColumn Header="Tag" Binding="{Binding Tag}" Width="70" />
+                                <DataGridTextColumn Header="From" Binding="{Binding Source}" Width="*" />
+                                <DataGridTextColumn Header="Revit type" Binding="{Binding Type}" Width="2*" />
+                                <DataGridTextColumn Header="Where" Binding="{Binding Location}" Width="2*" />
+                                <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="70" />
+                                <DataGridTextColumn Header="Revit's note" Binding="{Binding Message}" Width="2*" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </Grid>
+                </DockPanel>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</UserControl>

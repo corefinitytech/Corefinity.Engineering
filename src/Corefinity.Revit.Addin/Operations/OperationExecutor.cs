@@ -124,7 +124,7 @@ internal static class OperationExecutor
     /// Records failure messages. Warnings are removed (and reported in the result) so no modal dialog appears during
     /// an external event; any error rolls the transaction back.
     /// </summary>
-    private sealed class FailureCollector : IFailuresPreprocessor
+    internal sealed class FailureCollector : IFailuresPreprocessor
     {
         public List<string> Messages { get; } = [];
 

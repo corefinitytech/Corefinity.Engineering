@@ -48,6 +48,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         new("Conflicts and Reviews", typeof(ReviewsViewModel), true),
         new("Revit Model", typeof(RevitModelViewModel), true),
         new("Model Operations", typeof(OperationsViewModel), true),
+        new("HVAC Builder", typeof(HvacBuilderViewModel), true),
     ];
 
     [ObservableProperty]

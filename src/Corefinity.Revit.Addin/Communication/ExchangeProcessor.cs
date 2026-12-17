@@ -5,6 +5,7 @@ using Autodesk.Revit.UI;
 
 using Corefinity.Contracts.Common;
 using Corefinity.Contracts.Revit;
+using Corefinity.Revit.Addin.Building;
 using Corefinity.Revit.Addin.Logging;
 using Corefinity.Revit.Addin.ModelReading;
 using Corefinity.Revit.Addin.Operations;
@@ -20,6 +21,7 @@ internal sealed class ExchangeProcessor(string root)
 {
     public const int MaxRequestBytes = 20 * 1024 * 1024;
     public const int MaxOperationsPerPackage = 500;
+    public const int MaxBuildItems = 2000;
 
     public string Root { get; } = root;
 
@@ -79,6 +81,8 @@ internal sealed class ExchangeProcessor(string root)
             RevitContractTypes.SnapshotRequest => HandleSnapshotRequest(uiApplication, name, Read<SnapshotRequest>(json, contractType)),
             RevitContractTypes.OperationPackage => HandleOperationPackage(uiApplication, name, Read<OperationPackage>(json, contractType)),
             RevitContractTypes.ShowElementsRequest => HandleShowElements(uiApplication, name, Read<ShowElementsRequest>(json, contractType)),
+            BuildContractTypes.CatalogRequest => HandleCatalogRequest(uiApplication, name, Read<CatalogRequest>(json, contractType)),
+            BuildContractTypes.BuildPackage => HandleBuildPackage(uiApplication, name, Read<BuildPackage>(json, contractType)),
             _ => $"{name}: ignored (unknown contract type '{contractType}')",
         };
     }
@@ -92,6 +96,8 @@ internal sealed class ExchangeProcessor(string root)
             SnapshotRequest request => request.Header,
             OperationPackage package => package.Header,
             ShowElementsRequest show => show.Header,
+            CatalogRequest catalog => catalog.Header,
+            BuildPackage build => build.Header,
             _ => null,
         };
         var validation = ContractHeaderValidator.Validate(header, contractType, RevitContractTypes.Version);
@@ -161,6 +167,64 @@ internal sealed class ExchangeProcessor(string root)
         active.Selection.SetElementIds(ids);
         active.ShowElements(ids);
         return $"{name}: selected and zoomed to {ids.Count} element(s) for '{request.Label}'";
+    }
+
+    private string HandleCatalogRequest(UIApplication uiApplication, string name, CatalogRequest request)
+    {
+        var document = uiApplication.ActiveUIDocument?.Document;
+        if (document is null || document.IsFamilyDocument)
+        {
+            throw new InvalidOperationException("No project model is active. Open the model, then run Corefinity > Process requests.");
+        }
+
+        var (levels, types, ducts, systems) = CatalogReader.Read(document);
+        var catalog = new ModelCatalog(
+            new ContractHeader(BuildContractTypes.ModelCatalog, RevitContractTypes.Version, Guid.NewGuid(), request.Header.ProjectId, DateTimeOffset.UtcNow),
+            request.Header.PackageId,
+            ModelIdentityReader.Host(uiApplication.Application),
+            ModelIdentityReader.Read(document),
+            levels,
+            types,
+            ducts,
+            systems);
+        Write(catalog.Header, JsonSerializer.Serialize(catalog, ContractJson.Options));
+        var line = $"{name}: catalog of '{document.Title}': {levels.Count} level(s), {types.Count} family type(s), {ducts.Count} duct type(s), {systems.Count} duct system(s)";
+        AddinLog.Info(line);
+        return line;
+    }
+
+    private string HandleBuildPackage(UIApplication uiApplication, string name, BuildPackage package)
+    {
+        (PackageOutcome Outcome, string Message, IReadOnlyList<BuildItemResult> Results) outcome;
+        RevitModelIdentity? observedModel = null;
+        var document = ModelIdentityReader.FindOpenModel(uiApplication.Application, package.TargetModel.DocumentCreationGuid);
+        if (package.Items.Count is 0 or > MaxBuildItems || package.Items.Select(i => i.ItemId).Distinct().Count() != package.Items.Count)
+        {
+            outcome = (PackageOutcome.Rejected, $"A build package must hold 1 to {MaxBuildItems} items with distinct ids.",
+                [.. package.Items.Select(i => new BuildItemResult(i.ItemId, false, null, "Invalid package."))]);
+        }
+        else if (document is null)
+        {
+            var message = $"The target model '{package.TargetModel.Title}' is not open in this Revit session; nothing was changed. Open it and send the plan again as a new plan.";
+            outcome = (PackageOutcome.Rejected, message, [.. package.Items.Select(i => new BuildItemResult(i.ItemId, false, null, message))]);
+        }
+        else
+        {
+            outcome = BuildExecutor.Execute(document, package);
+            observedModel = ModelIdentityReader.Read(document);
+        }
+
+        var result = new BuildResult(
+            new ContractHeader(BuildContractTypes.BuildResult, RevitContractTypes.Version, Guid.NewGuid(), package.Header.ProjectId, DateTimeOffset.UtcNow),
+            package.Header.PackageId,
+            ModelIdentityReader.Host(uiApplication.Application),
+            observedModel,
+            outcome.Outcome,
+            outcome.Message,
+            outcome.Results);
+        Write(result.Header, JsonSerializer.Serialize(result, ContractJson.Options));
+        AddinLog.Info($"Build package {package.Header.PackageId}: {outcome.Outcome}. {outcome.Message}");
+        return $"{name}: {outcome.Outcome} ({outcome.Message})";
     }
 
     private string HandleOperationPackage(UIApplication uiApplication, string name, OperationPackage package)
