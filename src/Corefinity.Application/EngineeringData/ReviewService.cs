@@ -57,7 +57,8 @@ internal sealed partial class ReviewService(
                 .OrderBy(c => c.Status)
                 .ThenByDescending(c => c.DetectedAtUtc)
                 .Select(c => new ConflictView(c.Id, c.EntityTag.Value, c.AttributeKey.Value, c.Status, c.Resolution, c.DetectedAtUtc,
-                    c.ResolvedBy, c.ResolvedAtUtc, c.Note, c.NoteBy, [.. c.InterpretationIds.Select(id => all[id])])),
+                    c.ResolvedBy, c.ResolvedAtUtc, c.Note, c.NoteBy,
+                    [.. c.InterpretationIds.Select(id => all[id]).OrderBy(v => v.CreatedAtUtc).ThenBy(v => v.Value, StringComparer.Ordinal).ThenBy(v => v.Id.ToString(), StringComparer.Ordinal)])),
         ];
     }
 

@@ -7,9 +7,11 @@ conflicts, and prepare engineer-approved, verifiable operations for connected so
 The platform owns project information and workflow intelligence. **Revit is one connected engineering
 environment, not the centre of the system.** See [docs/PRODUCT_SCOPE.md](docs/PRODUCT_SCOPE.md).
 
-> **Status: Milestone 0 (Foundation).** The solution structure, dependency rules, DI, logging, configuration,
-> contract versioning primitives and test infrastructure exist. No product features exist yet: you cannot
-> create projects, import documents or talk to Revit. See [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md).
+> **Status: prototype, Milestones 0 to 8 complete.** Projects and document revisions, CSV/XLSX/DOCX extraction
+> with exact source locations, AI extraction-request export and validated observation import, conflict detection
+> and engineer review, missing-information checks, and engineer-approved parameter updates sent to Revit with
+> read-back. The Revit add-in compiles against the Revit 2026 API but has not yet been run inside Revit.
+> See [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md) and [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
 
 ## Requirements
 
