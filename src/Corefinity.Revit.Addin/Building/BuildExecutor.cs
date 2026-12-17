@@ -49,11 +49,15 @@ internal static class BuildExecutor
         {
             if (item.Kind == BuildItemKind.Duct)
             {
-                var ductType = ductTypes.FirstOrDefault(d => string.Equals(d.Name, item.TypeName, StringComparison.Ordinal));
+                // Revit's default duct types share names across shapes ("Mitered Elbows / Taps" is both rectangular and
+                // oval), so the shape the rule asks for decides: a diameter means round, width and height rectangular.
+                var wanted = item.DiameterMm is null ? ConnectorProfileType.Rectangular : ConnectorProfileType.Round;
+                var ductType = ductTypes.Where(d => string.Equals(d.Name, item.TypeName, StringComparison.Ordinal))
+                    .OrderBy(d => d.Shape == wanted ? 0 : 1).FirstOrDefault();
                 var systemType = systemTypes.FirstOrDefault(s => string.Equals(s.Name, item.SystemTypeName, StringComparison.Ordinal));
                 if (ductType is null)
                 {
-                    problems.Add((item.ItemId, $"No duct type '{item.TypeName}'. Duct types: {string.Join(", ", ductTypes.Select(d => d.Name).Take(15))}."));
+                    problems.Add((item.ItemId, $"No duct type '{item.TypeName}'. Duct types: {string.Join(", ", ductTypes.Select(d => $"{d.Name} ({d.Shape})").Take(15))}."));
                 }
                 else if (systemType is null)
                 {

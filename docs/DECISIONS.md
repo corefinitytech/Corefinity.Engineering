@@ -272,6 +272,37 @@ where documents disagree, every competing value is listed against its source ref
   The flag changes no value; Approve or Deny removes it.
 - The Conflicts and Reviews page stays for history and notes. Nothing on this screen touches a Revit model.
 
+## D-030 HVAC builder: DWG plan → rules → approved build plan → Revit — Accepted (requested by the owner, 2026-12-17)
+The owner asked for the HVAC builder as the core module: "make it taking DWG file as an input", then place equipment,
+air terminals and route ducts, milestone by milestone, with Autodesk default families, on Revit 2026.
+- **Reading DWG/DXF.** ACadSharp 3.8.30 (MIT, pure .NET, no AutoCAD needed), referenced only by
+  `Corefinity.DocumentProcessing` (`AcadCadReader`) and the sample generator. Model space only; block inserts (name,
+  layer, position, rotation, attributes), lines and polylines, texts. Coordinates are converted to millimetres from
+  the drawing's units; a unitless drawing is read as millimetres with a warning. Limits: 200 MB, 500 000 entities.
+  The reader's result is the `CadLayout` contract; nothing downstream sees the library.
+- **Rules are project configuration, written by the engineer** (`BuildRules`), never guessed: a block name becomes an
+  equipment or air terminal family type at a height above the level; lines on a layer become ducts of a duct type,
+  system type and size (width x height or diameter) at a height. No customer workflow or naming is assumed; the screen
+  only pre-fills a kind when a block name contains DIFF, GRILLE, REGISTER or TERMINAL.
+- **Tags.** From a block attribute (TAG, MARK, NAME, ID…), else the nearest unused tag-like text within 1.5 m, else
+  prefix + number. Duplicates are renumbered and noted. Duct lines are split where another line ends on them, so
+  branches meet the main at a point (needed for tees and crosses).
+- **Build plan with approval.** A plan freezes the items (type, position in model mm = drawing + origin, height,
+  rotation, size) against one registered model and level. Draft → Approved (engineer) → Sent → Completed /
+  PartiallyCompleted / Rejected / Failed, or Discarded. Nothing is sent before approval; a plan is sent once.
+- **Families must already be loaded in the model.** This PC's Revit 2026 has no local MEP family library and the cloud
+  "Load Autodesk Family" did not open (owner, 2026-12-15), so the builder does not load families. A read-only
+  catalog request returns the model's levels, Mechanical Equipment and Air Terminal types (with placement type),
+  duct types and duct system types, so rules can be picked from lists.
+- **In Revit (add-in, API thread, one transaction "Corefinity: build from drawing").** Every item is checked first
+  (level, family type loaded, duct type and system exist, shape matches the size); if any check fails nothing is
+  changed and the package is Rejected with the names that do exist. Level-based families are placed at the point with
+  their elevation set; work-plane-based families on a reference plane at the requested height. Each item is its own
+  sub-transaction: an item Revit refuses is reported NotBuilt and the rest continue (PartiallyCompleted). Duct ends
+  that meet are joined with the duct type's routing-preference fittings (2 → elbow or union, 3 → tee, 4 → cross),
+  each in a sub-transaction. Read back by element after commit; Undo in Revit removes the whole build.
+- Not done yet: connecting terminals and equipment to the ducts, sizing from airflow, and pipes.
+
 ---
 
 ## Open items carried from master context §18

@@ -62,6 +62,20 @@ build (with the Revit side simulated), so the script below and the code cannot d
 - Change the element's Mark: **Blocked**. Close the model before sending: **Blocked** (model not open).
 - Map an attribute to a read-only or built-in parameter: no operation is proposed, with the reason.
 
+## HVAC builder from a drawing (D-030)
+
+Needs a model registered on the Revit Model page (one snapshot received) and open in Revit with some Mechanical
+Equipment and Air Terminal families loaded.
+
+1. **HVAC Builder** page, pick the model, *Request catalog from Revit*, then *Receive from Revit*.
+2. **1 · Drawing**: *Choose DWG…* `samples/drawings/hvac-level1-plan.dwg`. Blocks and line layers are listed.
+3. **2 · Rules**: select each block (AHU, HRU, FCU, SUPPLY DIFFUSER 600x600, RETURN GRILLE 600x300) and each duct
+   layer (M-DUCT-SUPPLY, M-DUCT-RETURN) and pick a loaded family type, or a duct type, system and size; *Save rule*.
+4. **3 · Build plans**: choose the level and where the drawing's origin goes in the model (mm), *Make build plan*.
+   Review the items and notes, *Approve*, then *Send to Revit*.
+5. *Receive from Revit*: the plan is Completed (or PartiallyCompleted with each refused item's reason). In Revit the
+   elements are on the level; *Undo* there removes the whole build.
+
 ## Recording
 
 The demonstration has not yet been recorded: the desktop UI has not been clicked through end to end by a person and

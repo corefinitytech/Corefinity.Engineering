@@ -379,16 +379,15 @@ public sealed partial class HvacBuilderViewModel(UseCaseRunner runner, ProjectCo
         _catalog = SelectedModel is { } model
             ? await Runner.RunAsync<IHvacBuilderService, CatalogView?>((s, ct) => s.GetCatalogAsync(model.Id, ct)).ConfigureAwait(true)
             : null;
+        // Refilling the list clears an editable combo's text, so keep the engineer's level across a reload.
+        var level = LevelName;
         Levels.Clear();
-        foreach (var level in _catalog?.Levels ?? [])
+        foreach (var name in _catalog?.Levels ?? [])
         {
-            Levels.Add(level);
+            Levels.Add(name);
         }
 
-        if (string.IsNullOrWhiteSpace(LevelName) && Levels.Count > 0)
-        {
-            LevelName = Levels[0];
-        }
+        LevelName = !string.IsNullOrWhiteSpace(level) ? level : Levels.FirstOrDefault() ?? string.Empty;
 
         CatalogInfo = _catalog is { } c
             ? string.Create(CultureInfo.CurrentCulture, $"Catalog from Revit ({c.CapturedAtUtc.ToLocalTime():g}): {c.Levels.Count} level(s), {c.FamilyTypes.Count} equipment and air terminal type(s), {c.DuctTypes.Count} duct type(s), {c.DuctSystemTypes.Count} duct system(s).")

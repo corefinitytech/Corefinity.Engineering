@@ -16,8 +16,16 @@ Milestone 8:
   same tests failed and its log was not available; the next run passed, so a flaky test cannot be ruled out. Failing
   tests are now reported as annotations.
 
+- **HVAC builder (D-030).** Verified once in Revit 2026 on a test model (29 of 29 built, fittings joined). Not yet
+  tried: rectangular ducts and their fittings, a DXF file, a drawing in another unit, a large drawing, a model where
+  a family is missing (covered by the add-in's precheck, not tried in Revit).
+
 ## Scope limits (by design for the MVP)
-- Inputs: CSV, XLSX and DOCX only. No PDF, DWG, IFC or images (D-023).
+- Inputs: CSV, XLSX and DOCX for engineering data (D-023); DWG/DXF plans for the HVAC builder only (D-030). No PDF,
+  IFC or images.
+- HVAC builder: families must already be loaded in the model; terminals and equipment are placed but not yet
+  connected to ducts; duct sizes come from the rule, not from airflow; plan-view geometry only (one level, a single
+  height per rule); drawing curves (arcs, bulges) are read as straight segments.
 - The AI step is manual: the app exports a request and imports a validated answer; it calls no AI service (D-024).
   The demonstration answer is hand-written.
 - Conflicts are exact disagreements of the same attribute of the same tag. Values are compared as written, with no

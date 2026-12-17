@@ -110,6 +110,10 @@ cannot carry a schema library into Revit, deserializes strictly and validates th
 | `corefinity.revit-operation-package` 1.0 | desktop → Revit | Approved text-parameter changes for one model: element `UniqueId`, expected Mark, parameter name, expected previous value, new value. |
 | `corefinity.revit-execution-result` 1.0 | Revit → desktop | Package outcome (`completed`, `rejected`, `failed`, `partially-completed`) and per operation (`completed`, `stale`, `blocked`, `not-attempted`, `failed`) with the values read before and after. |
 | `corefinity.revit-show-elements-request` 1.0 | Desktop → Revit | Select and zoom to elements (by UniqueId) of the target model. Read-only; ignored unless that model is the active document (D-029). |
+| `corefinity.revit-catalog-request` 1.0 | desktop → Revit | Ask for the active model's catalog (D-030). Read-only. |
+| `corefinity.revit-model-catalog` 1.0 | Revit → desktop | Model identity, levels (name, elevation mm), Mechanical Equipment and Air Terminal family types with placement type, duct types with shape, duct system types. |
+| `corefinity.revit-build-package` 1.0 | desktop → Revit | An approved build plan for one model and level: per item id, kind (`equipment`, `air-terminal`, `duct`), Mark, family/type or duct type and system, position in mm from the model's internal origin (start and end for ducts), height above the level, rotation, size. 1–2000 items. |
+| `corefinity.revit-build-result` 1.0 | Revit → desktop | Package outcome and per item: built, element `UniqueId`, message. |
 
 Files are named `<type>-<packageId>.json` and written to a temporary name, then renamed. Handled files are moved
 aside (`to-revit/processed`, `from-revit/imported`, `from-revit/rejected`), never deleted. Responses for another

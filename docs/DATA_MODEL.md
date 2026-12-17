@@ -125,6 +125,16 @@ before and after and the latest message. Operations are never deleted.
 version, content hash, observed number of saves, execution and receive times; per operation `ExecutionItems`
 (result, value before and after, message).
 
+### BuildRule, BuildPlan, ModelCatalogRecord (D-030)
+`BuildRules`: project, kind (Equipment, AirTerminal, Duct), source block name or layer (unique per project, kind and
+upper-cased source), family and type (or duct type), duct system type, height above level, duct width/height or
+diameter, tag prefix, who and when.
+`BuildPlans`: project, model, drawing name and SHA-256, level, origin X/Y, status, created/approved by and at, sent
+package id and time, Revit's message; owned `BuildItems`: item id, sequence, kind, tag, source, family/type/system,
+start and end (mm, model coordinates), height, rotation, size, status (Planned, Built, NotBuilt), element `UniqueId`,
+message. Plans are never deleted.
+`ModelCatalogs`: project, model, package id, captured and received time, the catalog as JSON (latest one is used).
+
 ## Persistence mapping
 
 - EF Core 10 + SQLite (`Corefinity.Infrastructure/Persistence`). Configurations in `Persistence/Configurations`.

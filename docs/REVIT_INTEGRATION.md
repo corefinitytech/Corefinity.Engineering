@@ -74,6 +74,16 @@ project workspace.
 Snapshot requests apply to the **active** document. Operation packages (M7) apply only to the open project document
 whose `CreationGUID` matches the package; otherwise they are rejected, not queued.
 
+## HVAC builder (D-030)
+
+| Piece | What it does |
+|---|---|
+| `CatalogReader` | Levels, family symbols of `OST_MechanicalEquipment` and `OST_DuctTerminal` with placement type, `DuctType` (with shape) and `MechanicalSystemType`. No transaction. |
+| `BuildExecutor` | Checks every item, then one transaction: `NewFamilyInstance` (level-based: point + level, elevation set; work-plane-based: on a new reference plane at the height), `RotateElement`, Mark; `Duct.Create` with size and offset. Sub-transaction per item. Read back after commit. |
+| `DuctJoiner` | Groups open duct ends within 5 mm and asks for elbow/union, tee or cross fittings (`NewElbowFitting`, `NewTeeFitting`, `NewCrossFitting`) from the duct type's routing preferences. |
+
+Build packages apply only to the open document whose `CreationGUID` matches; catalog requests read the active one.
+
 ## Installing for testing
 
 ```powershell
@@ -96,6 +106,15 @@ The add-in logs to `%LOCALAPPDATA%\Corefinity\Engineering\Logs\revit-addin-*.log
   "Committed and verified 1 change(s)"), with the value visible in Revit's Properties palette.
 - The add-in answers when Revit is idle. If Revit is busy or in the background it can take a few seconds longer; press
   Receive from Revit again if it says nothing new arrived.
+
+### HVAC builder (2026-12-17, Revit 2026.0, test copy of the Snowdon Towers HVAC sample)
+- The catalog request answered with 11 levels, 8 equipment and air terminal types, 4 duct types and 3 duct systems.
+- From `samples/drawings/hvac-level1-plan.dwg` with seven rules (AHU, HRU, FCU → the loaded HeatRecoveryUnit type;
+  supply diffusers → "Supply Diffuser - Square - Hosted" (work-plane based) at 2700 mm; return grilles → "Return
+  Grille - Perforated…" (level based) at 2700 mm; supply and return duct layers → round "Tees" ducts Ø300 / Ø250 on
+  Supply Air / Return Air) a plan of 29 items was approved and sent. Revit reported Completed: 29 of 29 created on
+  "L1 - Block 43", 5 duct junctions joined with fittings, 11 open duct ends, one warning (duplicate Mark
+  AHU-01, which the model already had). A show-elements request with the 29 UniqueIds selected and zoomed to them.
 
 ## Manual test in Revit
 
