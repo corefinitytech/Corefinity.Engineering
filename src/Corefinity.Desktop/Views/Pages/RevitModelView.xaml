@@ -15,7 +15,7 @@
                 <Run Text="Exchange folder:" /> <Run Text="{Binding ExchangeFolder, Mode=OneWay}" />
             </TextBlock>
         </StackPanel>
-        <ContentControl DockPanel.Dock="Top" Content="{Binding}" ContentTemplate="{StaticResource PageMessages}" Focusable="False" />
+        <ContentControl DockPanel.Dock="Bottom" Content="{Binding}" ContentTemplate="{StaticResource PageMessages}" Focusable="False" />
 
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8" IsEnabled="{Binding ProjectContext.HasProject}">
             <TextBlock DockPanel.Dock="Left" Text="Categories:" VerticalAlignment="Center" Style="{StaticResource Muted}" Margin="0,0,6,0" />
@@ -38,9 +38,9 @@
                 <DataGrid.Columns>
                     <DataGridTextColumn Header="Model" Binding="{Binding Title}" Width="*" />
                     <DataGridTextColumn Header="Identity (creation GUID)" Binding="{Binding Identity}" Width="*" />
-                    <DataGridCheckBoxColumn Header="Workshared" Binding="{Binding IsWorkshared, Mode=OneWay}" Width="85" />
-                    <DataGridTextColumn Header="Latest snapshot" Binding="{Binding LatestSnapshotAtUtc, Converter={StaticResource LocalTime}}" Width="130" />
-                    <DataGridTextColumn Header="Linked" Binding="{Binding LinkedCount}" Width="60" />
+                    <DataGridCheckBoxColumn Header="Workshared" Binding="{Binding IsWorkshared, Mode=OneWay}" Width="100" />
+                    <DataGridTextColumn Header="Latest snapshot" Binding="{Binding LatestSnapshotAtUtc, Converter={StaticResource LocalTime}}" Width="135" />
+                    <DataGridTextColumn Header="Linked" Binding="{Binding LinkedCount}" Width="70" />
                     <DataGridTextColumn Header="Path" Binding="{Binding PathName}" Width="2*" />
                 </DataGrid.Columns>
             </DataGrid>
@@ -52,12 +52,12 @@
             <DataGrid Grid.Row="2" ItemsSource="{Binding Elements}" SelectedItem="{Binding SelectedElement}">
                 <DataGrid.Columns>
                     <DataGridTextColumn Header="Mark" Binding="{Binding Mark}" Width="90" />
-                    <DataGridTextColumn Header="Element id" Binding="{Binding ElementId}" Width="80" />
+                    <DataGridTextColumn Header="Element id" Binding="{Binding ElementId}" Width="100" />
                     <DataGridTextColumn Header="Family : type" Binding="{Binding Family}" Width="*" />
                     <DataGridTextColumn Header="Linked to" Binding="{Binding LinkText}" Width="120" />
                     <DataGridTextColumn Header="Suggested" Binding="{Binding SuggestedTag}" Width="90" />
                     <DataGridTextColumn Header="Note" Binding="{Binding SuggestionNote}" Width="*" />
-                    <DataGridTextColumn Header="Writable text parameters" Binding="{Binding WritableTextParameters.Count}" Width="80" />
+                    <DataGridTextColumn Header="Writable parameters" Binding="{Binding WritableTextParameters.Count}" Width="165" />
                 </DataGrid.Columns>
             </DataGrid>
 

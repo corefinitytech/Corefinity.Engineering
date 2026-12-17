@@ -12,7 +12,7 @@
             <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap"
                        Text="Confirmed values are proposed for mapped Revit text parameters where the model differs. Each change needs explicit approval. Revit checks the target again before changing anything, and success is recorded only when the value read back matches." />
         </StackPanel>
-        <ContentControl DockPanel.Dock="Top" Content="{Binding}" ContentTemplate="{StaticResource PageMessages}" Focusable="False" />
+        <ContentControl DockPanel.Dock="Bottom" Content="{Binding}" ContentTemplate="{StaticResource PageMessages}" Focusable="False" />
 
         <TabControl>
             <TabItem Header="Operations">
@@ -35,7 +35,7 @@
                             <DataGridTextColumn Header="Parameter" Binding="{Binding ParameterName}" Width="110" />
                             <DataGridTextColumn Header="Change" Binding="{Binding Change}" Width="*" />
                             <DataGridTextColumn Header="Element" Binding="{Binding ElementId}" Width="80" />
-                            <DataGridTextColumn Header="Approved by" Binding="{Binding ApprovedBy}" Width="100" />
+                            <DataGridTextColumn Header="Approved by" Binding="{Binding ApprovedBy}" Width="105" />
                             <DataGridTextColumn Header="Read back" Binding="{Binding ObservedAfter}" Width="100" />
                             <DataGridTextColumn Header="Message" Binding="{Binding Message}" Width="2*" />
                         </DataGrid.Columns>
@@ -81,7 +81,7 @@
                         <DataGridTextColumn Header="Received" Binding="{Binding ReceivedAtUtc, Converter={StaticResource LocalTime}}" Width="130" />
                         <DataGridTextColumn Header="Model" Binding="{Binding ModelTitle}" Width="*" />
                         <DataGridTextColumn Header="Outcome" Binding="{Binding Outcome}" Width="130" />
-                        <DataGridTextColumn Header="Operations" Binding="{Binding OperationCount}" Width="80" />
+                        <DataGridTextColumn Header="Operations" Binding="{Binding OperationCount}" Width="100" />
                         <DataGridTextColumn Header="Revit" Binding="{Binding HostVersion}" Width="*" />
                         <DataGridTextColumn Header="Message" Binding="{Binding Message}" Width="2*" />
                     </DataGrid.Columns>

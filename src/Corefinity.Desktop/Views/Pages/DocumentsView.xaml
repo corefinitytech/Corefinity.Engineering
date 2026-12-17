@@ -12,7 +12,7 @@
             <TextBlock Style="{StaticResource Muted}"
                        Text="Each import is stored as a new, permanent revision with its SHA-256 hash. Earlier revisions are never overwritten." />
         </StackPanel>
-        <ContentControl DockPanel.Dock="Top" Content="{Binding}" ContentTemplate="{StaticResource PageMessages}" Focusable="False" />
+        <ContentControl DockPanel.Dock="Bottom" Content="{Binding}" ContentTemplate="{StaticResource PageMessages}" Focusable="False" />
 
         <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8" IsEnabled="{Binding ProjectContext.HasProject}">
             <Button Content="Register document…" Command="{Binding RegisterCommand}" Style="{StaticResource PrimaryButton}" />
@@ -33,7 +33,7 @@
                 <DataGrid.Columns>
                     <DataGridTextColumn Header="Title" Binding="{Binding Title}" Width="2*" />
                     <DataGridTextColumn Header="Format" Binding="{Binding Format}" Width="80" />
-                    <DataGridTextColumn Header="Latest revision" Binding="{Binding LatestRevision.Number}" Width="110" />
+                    <DataGridTextColumn Header="Latest revision" Binding="{Binding LatestRevision.Number}" Width="135" />
                     <DataGridTextColumn Header="Label" Binding="{Binding LatestRevision.Label}" Width="80" />
                     <DataGridTextColumn Header="Processing" Binding="{Binding LatestRevision.ProcessingStatus}" Width="110" />
                     <DataGridTextColumn Header="Imported" Binding="{Binding LatestRevision.ImportedAtUtc, Converter={StaticResource LocalTime}}" Width="130" />

@@ -12,10 +12,12 @@
             <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap"
                        Text="Different values for the same attribute of the same item. Every value and its source is kept; confirming one marks the others superseded, never deleted." />
         </StackPanel>
-        <ContentControl DockPanel.Dock="Top" Content="{Binding}" ContentTemplate="{StaticResource PageMessages}" Focusable="False" />
+        <ContentControl DockPanel.Dock="Bottom" Content="{Binding}" ContentTemplate="{StaticResource PageMessages}" Focusable="False" />
 
-        <Expander DockPanel.Dock="Bottom" Margin="0,12,0,0" IsExpanded="True"
-                  Header="{Binding MissingInformation.Count, StringFormat='Missing information ({0})'}">
+        <Expander DockPanel.Dock="Bottom" Margin="0,12,0,0" IsExpanded="True">
+            <Expander.Header>
+                <TextBlock Text="{Binding MissingInformation.Count, StringFormat='Missing information ({0})'}" Style="{StaticResource SectionTitle}" Margin="4,0,0,0" />
+            </Expander.Header>
             <StackPanel>
                 <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,6"
                            Text="Attributes that most items of the same category have and these do not. Nothing is filled in: find the value in a document or with the designer." />
@@ -23,7 +25,7 @@
                     <DataGrid.Columns>
                         <DataGridTextColumn Header="Tag" Binding="{Binding Tag}" Width="90" />
                         <DataGridTextColumn Header="Category" Binding="{Binding Category}" Width="140" />
-                        <DataGridTextColumn Header="Missing attribute" Binding="{Binding AttributeKey}" Width="140" />
+                        <DataGridTextColumn Header="Missing attribute" Binding="{Binding AttributeKey}" Width="150" />
                         <DataGridTextColumn Header="Why" Binding="{Binding Explanation}" Width="*" />
                     </DataGrid.Columns>
                 </DataGrid>

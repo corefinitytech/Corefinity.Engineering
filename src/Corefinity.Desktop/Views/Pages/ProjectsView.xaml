@@ -11,7 +11,7 @@
             <TextBlock Text="Projects" Style="{StaticResource PageTitle}" />
             <TextBlock Text="Create a project or open an existing one. Everything else in Corefinity belongs to a project." Style="{StaticResource Muted}" />
         </StackPanel>
-        <ContentControl DockPanel.Dock="Top" Content="{Binding}" ContentTemplate="{StaticResource PageMessages}" Focusable="False" />
+        <ContentControl DockPanel.Dock="Bottom" Content="{Binding}" ContentTemplate="{StaticResource PageMessages}" Focusable="False" />
 
         <Grid>
             <Grid.ColumnDefinitions>

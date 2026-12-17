@@ -12,7 +12,7 @@
             <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap"
                        Text="Export a request, give it to an AI model you are permitted to use, then import its JSON answer. Imported values are proposals with their sources; nothing is confirmed until an engineer reviews it." />
         </StackPanel>
-        <ContentControl DockPanel.Dock="Top" Content="{Binding}" ContentTemplate="{StaticResource PageMessages}" Focusable="False" />
+        <ContentControl DockPanel.Dock="Bottom" Content="{Binding}" ContentTemplate="{StaticResource PageMessages}" Focusable="False" />
 
         <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8" IsEnabled="{Binding ProjectContext.HasProject}">
             <Button Content="Export AI extraction request…" Command="{Binding ExportRequestCommand}" />
@@ -35,8 +35,8 @@
                             <DataGridTextColumn Header="Attribute" Binding="{Binding AttributeKey}" Width="140" />
                             <DataGridTextColumn Header="Value" Binding="{Binding Value}" Width="110" />
                             <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="90" />
-                            <DataGridCheckBoxColumn Header="In conflict" Binding="{Binding InOpenConflict, Mode=OneWay}" Width="75" />
-                            <DataGridTextColumn Header="Sources" Binding="{Binding Sources.Count}" Width="60" />
+                            <DataGridCheckBoxColumn Header="In conflict" Binding="{Binding InOpenConflict, Mode=OneWay}" Width="105" />
+                            <DataGridTextColumn Header="Sources" Binding="{Binding Sources.Count}" Width="75" />
                             <DataGridTextColumn Header="Producer" Binding="{Binding Producer}" Width="*" />
                             <DataGridTextColumn Header="Reviewed by" Binding="{Binding ReviewedBy}" Width="*" />
                         </DataGrid.Columns>
@@ -93,7 +93,7 @@
                         <DataGridTextColumn Header="File" Binding="{Binding FileName}" Width="*" />
                         <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="80" />
                         <DataGridTextColumn Header="Producer" Binding="{Binding Producer}" Width="*" />
-                        <DataGridTextColumn Header="Items" Binding="{Binding ItemCount}" Width="50" />
+                        <DataGridTextColumn Header="Items" Binding="{Binding ItemCount}" Width="60" />
                         <DataGridTextColumn Header="Result" Binding="{Binding Message}" Width="3*" />
                     </DataGrid.Columns>
                 </DataGrid>

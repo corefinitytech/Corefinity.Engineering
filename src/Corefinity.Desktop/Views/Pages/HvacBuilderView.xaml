@@ -12,7 +12,7 @@
             <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap"
                        Text="Builds equipment, air terminals and ducts in a Revit model from a DWG plan. 1: read the drawing. 2: say which blocks and layers become which Revit types (rules). 3: make a build plan, approve it and send it; the Corefinity add-in creates everything in one transaction. Families must already be loaded in the model." />
         </StackPanel>
-        <ContentControl DockPanel.Dock="Top" Content="{Binding}" ContentTemplate="{StaticResource PageMessages}" Focusable="False" />
+        <ContentControl DockPanel.Dock="Bottom" Content="{Binding}" ContentTemplate="{StaticResource PageMessages}" Focusable="False" />
 
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8" IsEnabled="{Binding ProjectContext.HasProject}">
             <TextBlock DockPanel.Dock="Left" Text="Revit model:" VerticalAlignment="Center" Style="{StaticResource Muted}" Margin="0,0,6,0" />
@@ -36,7 +36,7 @@
 
         <TabControl IsEnabled="{Binding ProjectContext.HasProject}">
             <TabItem Header="1 · Drawing">
-                <DockPanel Margin="8">
+                <DockPanel>
                     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                             <Button Content="Choose DWG…" Command="{Binding ChooseDrawingCommand}" Style="{StaticResource PrimaryButton}" />
@@ -68,7 +68,7 @@
                                 <DataGrid.Columns>
                                     <DataGridTextColumn Header="Layer" Binding="{Binding Layer}" Width="*" />
                                     <DataGridTextColumn Header="Lines" Binding="{Binding LineCount}" Width="60" />
-                                    <DataGridTextColumn Header="Length (m)" Binding="{Binding LengthMetres}" Width="80" />
+                                    <DataGridTextColumn Header="Length (m)" Binding="{Binding LengthMetres}" Width="100" />
                                 </DataGrid.Columns>
                             </DataGrid>
                         </DockPanel>
@@ -77,7 +77,7 @@
             </TabItem>
 
             <TabItem Header="2 · Rules">
-                <Grid Margin="8">
+                <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="3*" />
                         <ColumnDefinition Width="12" />
@@ -90,8 +90,8 @@
                                 <DataGridTextColumn Header="Kind" Binding="{Binding KindText}" Width="90" />
                                 <DataGridTextColumn Header="Block / layer" Binding="{Binding Source}" Width="*" />
                                 <DataGridTextColumn Header="Revit type" Binding="{Binding Target}" Width="2*" />
-                                <DataGridTextColumn Header="Height (mm)" Binding="{Binding OffsetMm}" Width="85" />
-                                <DataGridTextColumn Header="Tag prefix" Binding="{Binding TagPrefix}" Width="70" />
+                                <DataGridTextColumn Header="Height (mm)" Binding="{Binding OffsetMm}" Width="105" />
+                                <DataGridTextColumn Header="Tag prefix" Binding="{Binding TagPrefix}" Width="100" />
                             </DataGrid.Columns>
                         </DataGrid>
                     </DockPanel>
@@ -139,7 +139,7 @@
             </TabItem>
 
             <TabItem Header="3 · Build plans">
-                <DockPanel Margin="8">
+                <DockPanel>
                     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
                         <TextBlock Text="Level:" VerticalAlignment="Center" Style="{StaticResource Muted}" Margin="0,0,6,0" />
                         <ComboBox Width="160" IsEditable="True" ItemsSource="{Binding Levels}" Text="{Binding LevelName, UpdateSourceTrigger=PropertyChanged}" />
@@ -167,12 +167,13 @@
                                 <DataGridTextColumn Header="Result" Binding="{Binding ResultMessage}" Width="2*" />
                             </DataGrid.Columns>
                         </DataGrid>
-                        <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,8,0,0">
+                        <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,8,0,12">
                             <Button Content="Approve" Command="{Binding ApproveCommand}" Style="{StaticResource PrimaryButton}" />
                             <Button Content="Send to Revit" Command="{Binding SendCommand}" />
                             <Button Content="Discard" Command="{Binding DiscardCommand}" />
                         </StackPanel>
-                        <TextBlock Grid.Row="2" Text="{Binding PlanNotes}" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,6,0,6" />
+                        <TextBlock Grid.Row="2" Text="{Binding PlanNotes}" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,8"
+                                   Visibility="{Binding PlanNotes, Converter={StaticResource NullToVisibility}}" />
                         <DataGrid Grid.Row="3" ItemsSource="{Binding Items}">
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="#" Binding="{Binding Sequence}" Width="40" />

@@ -1,5 +1,3 @@
-using System.Windows;
-
 using Microsoft.Win32;
 
 namespace Corefinity.Desktop.Services;
@@ -29,5 +27,5 @@ internal sealed class DialogService : IDialogService
     }
 
     public bool Confirm(string title, string message) =>
-        MessageBox.Show(System.Windows.Application.Current.MainWindow, message, title, MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.OK;
+        new Views.ConfirmDialog(title, message) { Owner = System.Windows.Application.Current.MainWindow }.ShowDialog() == true;
 }
