@@ -127,6 +127,7 @@ internal static class BuildExecutor
         var itemErrors = new Dictionary<Guid, string>();
         var fittingNote = string.Empty;
         List<ElementId> equipmentIds;
+        List<ElementId> terminalIds;
         List<ElementId> ductIds;
         using (var transaction = new Transaction(document, "Corefinity: build elements"))
         {
@@ -177,9 +178,7 @@ internal static class BuildExecutor
             ductIds = plans.Where(p => p.DuctType is not null && created.ContainsKey(p.Item.ItemId)).Select(p => created[p.Item.ItemId]).ToList();
             fittingNote = DuctJoiner.Join(document, ductIds, JoinTolerance);
             document.Regenerate();
-            var terminalIds = plans.Where(p => p.Item.Kind == BuildItemKind.AirTerminal && created.ContainsKey(p.Item.ItemId)).Select(p => created[p.Item.ItemId]).ToList();
-            fittingNote += TerminalConnector.Connect(document, level, terminalIds, ductIds, ConnectTolerance);
-            document.Regenerate();
+            terminalIds = plans.Where(p => p.Item.Kind == BuildItemKind.AirTerminal && created.ContainsKey(p.Item.ItemId)).Select(p => created[p.Item.ItemId]).ToList();
             equipmentIds = plans.Where(p => p.Item.Kind == BuildItemKind.Equipment && created.ContainsKey(p.Item.ItemId)).Select(p => created[p.Item.ItemId]).ToList();
 
             var status = transaction.Commit();
@@ -194,12 +193,13 @@ internal static class BuildExecutor
         // above stays whatever happens to them.
         try
         {
+            fittingNote += TerminalConnector.Connect(document, level, terminalIds, ductIds, ConnectTolerance);
             fittingNote += EquipmentConnector.Connect(document, level, equipmentIds, ductIds);
         }
         catch (Autodesk.Revit.Exceptions.ApplicationException ex)
         {
-            AddinLog.Error("Connecting equipment stopped.", ex);
-            fittingNote += $" Connecting equipment stopped: {ex.Message}";
+            AddinLog.Error("Connecting terminals and equipment stopped.", ex);
+            fittingNote += $" Connecting terminals and equipment stopped: {ex.Message}";
         }
 
         group.Assimilate();
@@ -259,8 +259,9 @@ internal static class BuildExecutor
 
         if (Math.Abs(item.RotationDegrees) > 1e-6)
         {
-            var location = (instance.Location as LocationPoint)?.Point ?? point;
-            ElementTransformUtils.RotateElement(document, instance.Id, Line.CreateBound(location, location + XYZ.BasisZ), item.RotationDegrees * Math.PI / 180);
+            // About a vertical axis through the requested insertion point: an instance's LocationPoint is not reliable
+            // before the document regenerates, and rotating about a stale one moved units across the model.
+            ElementTransformUtils.RotateElement(document, instance.Id, Line.CreateBound(point, point + XYZ.BasisZ), item.RotationDegrees * Math.PI / 180);
         }
 
         if (item.Mark is not null)

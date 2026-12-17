@@ -40,6 +40,9 @@ internal static class EquipmentConnector
 
         int connected = 0, refused = 0;
         var reasons = new List<string>();
+
+        // A duct end is routed to once; Revit does not always report it as connected straight after a route.
+        var usedEnds = new HashSet<(long Duct, int Connector)>();
         foreach (var unitId in equipmentIds)
         {
             // Connector objects do not survive a transaction that was rolled back, so both sides are read afresh for
@@ -47,16 +50,21 @@ internal static class EquipmentConnector
             var tried = new HashSet<int>();
             while (document.GetElement(unitId) is FamilyInstance unit
                 && unit.MEPModel?.ConnectorManager?.Connectors.Cast<Connector>()
-                    .FirstOrDefault(c => c.Domain == Domain.DomainHvac && !c.IsConnected && !tried.Contains(c.Id)) is { } connector)
+                    .Where(c => c.Domain == Domain.DomainHvac && !c.IsConnected && !tried.Contains(c.Id))
+                    .OrderBy(c => Classified(c) ? 0 : 1)
+                    .ThenBy(c => NearestEnd(document, ductIds, usedEnds, c))
+                    .FirstOrDefault() is { } connector)
             {
                 tried.Add(connector.Id);
-                var ends = OpenEnds(document, ductIds);
+                var ends = OpenEnds(document, ductIds).Where(e => !usedEnds.Contains((e.Owner.Id.Value, e.Id))).ToList();
                 var end = ends
                     .Where(e => PlanDistance(e.Origin, connector.Origin) <= MaxPlanDistance && SameSystem(connector, e))
                     .OrderBy(e => PlanDistance(e.Origin, connector.Origin))
                     .FirstOrDefault();
                 if (end is null)
                 {
+                    var nearest = ends.Count == 0 ? double.NaN : ends.Min(e => PlanDistance(e.Origin, connector.Origin)) * 304.8;
+                    AddinLog.Info($"{Mark(unit)} {connector.DuctSystemType} connector at {Describe(connector.Origin)}: no open duct end of its system within 3 m (nearest open end of any system {nearest:0} mm).");
                     continue;
                 }
 
@@ -71,38 +79,10 @@ internal static class EquipmentConnector
                     continue;
                 }
 
-                var failures = new Operations.OperationExecutor.FailureCollector();
-                using var transaction = new Transaction(document, $"Corefinity: connect {Mark(unit)}");
-                var options = transaction.GetFailureHandlingOptions();
-                options.SetFailuresPreprocessor(failures);
-                options.SetClearAfterRollback(true);
-                transaction.SetFailureHandlingOptions(options);
-                transaction.Start();
-                string? error = null;
-                try
-                {
-                    Build(document, level, duct, connector, end, route);
-                }
-                catch (Autodesk.Revit.Exceptions.ApplicationException ex)
-                {
-                    error = ex.Message;
-                }
-                catch (InvalidOperationException ex)
-                {
-                    error = ex.Message;
-                }
-
-                if (error is not null)
-                {
-                    transaction.RollBack();
-                }
-                else if (transaction.Commit() != TransactionStatus.Committed)
-                {
-                    error = failures.Messages.Count > 0 ? string.Join(" ", failures.Messages.Distinct(StringComparer.Ordinal).Take(2)) : "Revit rolled the route back";
-                }
-
+                var error = IsolatedTransaction.Run(document, $"Corefinity: connect {Mark(unit)}", () => Build(document, level, duct, connector, end, route));
                 if (error is null)
                 {
+                    usedEnds.Add((duct.Id.Value, end.Id));
                     connected++;
                 }
                 else
@@ -126,6 +106,16 @@ internal static class EquipmentConnector
         }
 
         return note + ".";
+    }
+
+    /// <summary>Plan distance (feet) from a unit connector to the nearest open duct end of its system not yet used.</summary>
+    private static double NearestEnd(Document document, IReadOnlyList<ElementId> ductIds, HashSet<(long Duct, int Connector)> usedEnds, Connector connector)
+    {
+        var distances = OpenEnds(document, ductIds)
+            .Where(e => !usedEnds.Contains((e.Owner.Id.Value, e.Id)) && SameSystem(connector, e))
+            .Select(e => PlanDistance(e.Origin, connector.Origin))
+            .ToList();
+        return distances.Count == 0 ? double.MaxValue : distances.Min();
     }
 
     private static List<Connector> OpenEnds(Document document, IReadOnlyList<ElementId> ductIds) =>
@@ -171,8 +161,16 @@ internal static class EquipmentConnector
         var along = (raised - end.Origin).DotProduct(axis);
         if (along <= Tolerance)
         {
-            why = "the duct ends on the far side of it";
-            return null;
+            // Beside or past the duct end: run straight across into it, unless that would double back on the duct.
+            var across = (end.Origin - raised).Normalize();
+            if (raised.DistanceTo(end.Origin) < 2 * ElbowSizes * size || across.DotProduct(-axis) < 0.05)
+            {
+                why = "the duct ends on the far side of it";
+                return null;
+            }
+
+            points.Add(end.Origin);
+            return Simplify(points);
         }
 
         var foot = end.Origin + (axis * along);
@@ -264,12 +262,19 @@ internal static class EquipmentConnector
         return result;
     }
 
+    private static bool Classified(Connector connector) => connector.DuctSystemType is DuctSystemType.SupplyAir or DuctSystemType.ReturnAir or DuctSystemType.ExhaustAir;
+
+    /// <summary>
+    /// A supply, return or exhaust connector joins only a duct of that classification. A connector the family leaves
+    /// unclassified (some VAV and fan-coil families) joins the nearest duct of any system; classified connectors are
+    /// tried first.
+    /// </summary>
     private static bool SameSystem(Connector unit, Connector ductEnd)
     {
         var wanted = unit.DuctSystemType;
-        if (wanted is not (DuctSystemType.SupplyAir or DuctSystemType.ReturnAir or DuctSystemType.ExhaustAir))
+        if (!Classified(unit))
         {
-            return false;
+            return true;
         }
 
         var duct = (Duct)ductEnd.Owner;

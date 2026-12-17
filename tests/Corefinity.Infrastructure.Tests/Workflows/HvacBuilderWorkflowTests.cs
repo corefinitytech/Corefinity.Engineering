@@ -61,9 +61,9 @@ public sealed class HvacBuilderWorkflowTests : IAsyncLifetime
     {
         var summary = await Run(s => s.ReadDrawingAsync(Drawing(), CancellationToken.None));
 
-        Assert.Contains(summary.Blocks, b => b.Name == "SUPPLY DIFFUSER 600x600" && b.Count == 8 && b.Layers == "M-DIFF-SUPPLY");
+        Assert.Contains(summary.Blocks, b => b.Name == "SUPPLY DIFFUSER 600x600" && b.Count == 9 && b.Layers == "M-DIFF-SUPPLY");
         Assert.Contains(summary.Blocks, b => b.Name == "AHU" && b.Attributes == "TAG");
-        Assert.Contains(summary.LineLayers, l => l.Layer == "M-DUCT-SUPPLY" && l.LineCount == 9 && l.LengthMetres == 50.5);
+        Assert.Contains(summary.LineLayers, l => l.Layer == "M-DUCT-SUPPLY" && l.LineCount == 13 && l.LengthMetres == 68.22);
     }
 
     [Fact]
@@ -88,10 +88,11 @@ public sealed class HvacBuilderWorkflowTests : IAsyncLifetime
 
         Assert.Equal(["AHU-01"], items.Where(i => i.Source == "AHU").Select(i => i.Tag));
         Assert.Equal(["FCU-01", "FCU-02"], items.Where(i => i.Source == "fcu").Select(i => i.Tag).Order());
-        Assert.Equal(8, items.Count(i => i.Kind == "Air terminal"));
+        Assert.Equal(9, items.Count(i => i.Kind == "Air terminal"));
         Assert.Contains(items, i => i.Tag == "SD-08");
-        // the 18.5 m main is split at the three branch points inside it into four pieces, plus eight branches
-        Assert.Equal(12, items.Count(i => i.Kind == "Duct"));
+        // the 18.5 m main is split at the three branch points inside it into four pieces, plus eight branches, the
+        // 3.72 m extension to the FCUs and its two branches, and the HRU's supply line
+        Assert.Equal(16, items.Count(i => i.Kind == "Duct"));
         var plans = await Run(s => s.ListPlansAsync(_demo.Project.Id, CancellationToken.None));
         Assert.Equal(BuildPlanStatus.Draft, Assert.Single(plans).Status);
     }

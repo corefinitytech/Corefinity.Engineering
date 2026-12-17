@@ -50,7 +50,7 @@ internal static class HvacDrawing
 
         Place(doc, ahu, L("M-EQPM", 4), 3000, 10000, 0, "AHU-01");
         Place(doc, hru, L("M-EQPM", 4), 3000, 3000, 0, "HRU-01");
-        Place(doc, fcu, L("M-EQPM", 4), 27000, 4000, 90, null);
+        Place(doc, fcu, L("M-EQPM", 4), 26440, 4000, 270, null);
         Place(doc, fcu, L("M-EQPM", 4), 27000, 16000, 90, null);
         doc.Entities.Add(new TextEntity { Value = "FCU-01", InsertPoint = new XYZ(27600, 4800, 0), Height = 250, Layer = L("M-TAG", 2) });
         doc.Entities.Add(new TextEntity { Value = "FCU-02", InsertPoint = new XYZ(27600, 16800, 0), Height = 250, Layer = L("M-TAG", 2) });
@@ -66,6 +66,15 @@ internal static class HvacDrawing
             Place(doc, supply, L("M-DIFF-SUPPLY", 5), x, 6000, 0, null);
         }
 
+        // the main carries on east and splits north and south to the two FCUs, ending in line with their inlets
+        doc.Entities.Add(new Line(new XYZ(23000, 10000, 0), new XYZ(26720, 10000, 0)) { Layer = supplyLayer });
+        doc.Entities.Add(new Line(new XYZ(26720, 10000, 0), new XYZ(26720, 14000, 0)) { Layer = supplyLayer });
+        doc.Entities.Add(new Line(new XYZ(26720, 10000, 0), new XYZ(26720, 6000, 0)) { Layer = supplyLayer });
+
+        // the HRU supplies the south-west zone and takes its return from a grille to its south
+        doc.Entities.Add(new Line(new XYZ(4500, 3000, 0), new XYZ(10500, 3000, 0)) { Layer = supplyLayer });
+        Place(doc, supply, L("M-DIFF-SUPPLY", 5), 10500, 3000, 0, null);
+
         // return: one polyline from the grilles back to the AHU
         var returnLayer = L("M-DUCT-RETURN", 1);
         var back = new LwPolyline { Layer = returnLayer };
@@ -75,6 +84,8 @@ internal static class HvacDrawing
         }
 
         doc.Entities.Add(back);
+        doc.Entities.Add(new Line(new XYZ(10500, 1000, 0), new XYZ(4000, 1000, 0)) { Layer = returnLayer });
+        Place(doc, grille, L("M-GRILLE-RETURN", 1), 10500, 1000, 0, null);
         foreach (var x in new[] { 10500.0, 15500, 20500 })
         {
             Place(doc, grille, L("M-GRILLE-RETURN", 1), x, 17000, 0, null);
