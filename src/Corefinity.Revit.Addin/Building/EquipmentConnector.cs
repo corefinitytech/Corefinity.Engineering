@@ -8,10 +8,11 @@ namespace Corefinity.Revit.Addin.Building;
 /// <summary>
 /// Connects placed equipment to the duct run drawn up to it (D-030). For each free duct connector of a unit, the
 /// nearest open duct end of the same system classification within <see cref="MaxPlanDistance"/> in plan is routed to
-/// with at most three straight pieces of the duct's own type and size, joined by elbows:
-/// out of the connector (a short stub when it faces sideways), up or down to the duct's height, across to the duct's
-/// axis, and along the axis into the duct end. Only orthogonal routes are made; a unit whose connector or duct end
-/// does not allow one is reported and left unconnected. Each connection is its own transaction, because Revit reports
+/// with a few straight pieces of the duct's own type and size, joined by elbows: out of the connector (a stub when it
+/// faces sideways), up or down to the duct's height, then across into the duct end. The last leg goes across to the
+/// duct's axis and along it when there is room for two elbows there, and straight (at an angle) into the duct end when
+/// there is not, because a jog shorter than its two elbows is something Revit refuses. A unit whose connector or duct
+/// end allows neither is reported and left unconnected. Each connection is its own transaction, because Revit reports
 /// some route errors only when a transaction ends; a rejected route is rolled back alone.
 /// API thread only, outside a transaction (inside the build's transaction group).
 /// </summary>
@@ -20,8 +21,13 @@ internal static class EquipmentConnector
     /// <summary>How far (feet, 3 m) in plan a duct end may be from the connector it is routed to.</summary>
     private const double MaxPlanDistance = 3000 / 304.8;
 
-    /// <summary>Straight run out of a sideways connector before turning (feet, 300 mm).</summary>
+    /// <summary>Straight run out of a sideways connector before turning (feet, 300 mm), at least <see cref="StubSizes"/> duct sizes.</summary>
     private const double Stub = 300 / 304.8;
+
+    private const double StubSizes = 2.0;
+
+    /// <summary>Length one elbow takes from each piece it joins, in duct sizes (a radius elbow's centre radius is about one size).</summary>
+    private const double ElbowSizes = 1.25;
 
     private const double Tolerance = 1 / 304.8;
 
@@ -57,7 +63,7 @@ internal static class EquipmentConnector
                 AddinLog.Info($"Routing {Mark(unit)} {connector.DuctSystemType} connector at {Describe(connector.Origin)} facing {Describe(connector.CoordinateSystem.BasisZ)} to duct end at {Describe(end.Origin)}.");
                 var duct = (Duct)end.Owner;
                 var size = duct.DuctType.Shape == ConnectorProfileType.Round ? duct.Diameter : Math.Max(duct.Width, duct.Height);
-                var route = Route(connector, end, Math.Max(Stub, size * 1.5), out var why);
+                var route = Route(connector, end, size, out var why);
                 if (route is null)
                 {
                     refused++;
@@ -128,8 +134,9 @@ internal static class EquipmentConnector
             .ToList();
 
     /// <summary>The corner points from the connector to the duct end, or null with the reason.</summary>
-    private static List<XYZ>? Route(Connector connector, Connector end, double stub, out string why)
+    private static List<XYZ>? Route(Connector connector, Connector end, double size, out string why)
     {
+        var stub = Math.Max(Stub, size * StubSizes);
         why = string.Empty;
         var axis = end.CoordinateSystem.BasisZ; // points out of the duct
         if (Math.Abs(axis.Z) > 1e-3)
@@ -168,7 +175,14 @@ internal static class EquipmentConnector
             return null;
         }
 
-        points.Add(end.Origin + (axis * along));
+        var foot = end.Origin + (axis * along);
+        var lateral = raised.DistanceTo(foot);
+        var twoElbows = 2 * ElbowSizes * size;
+        if (lateral > Tolerance && lateral >= twoElbows && along >= ElbowSizes * size)
+        {
+            points.Add(foot);
+        }
+
         points.Add(end.Origin);
         return Simplify(points);
     }
@@ -176,13 +190,17 @@ internal static class EquipmentConnector
     private static void Build(Document document, Level level, Duct duct, Connector connector, Connector end, List<XYZ> points)
     {
         var systemTypeId = duct.get_Parameter(BuiltInParameter.RBS_DUCT_SYSTEM_TYPE_PARAM)?.AsElementId() ?? ElementId.InvalidElementId;
-        var minimum = (duct.DuctType.Shape == ConnectorProfileType.Round ? duct.Diameter : Math.Max(duct.Width, duct.Height)) * 1.5;
+        var size = duct.DuctType.Shape == ConnectorProfileType.Round ? duct.Diameter : Math.Max(duct.Width, duct.Height);
+        var inLine = (points[^1] - points[^2]).Normalize().DotProduct(-end.CoordinateSystem.BasisZ) > 0.9999;
+        var count = points.Count - 1;
         var pieces = new List<Duct>();
-        for (var i = 0; i < points.Count - 1; i++)
+        for (var i = 0; i < count; i++)
         {
-            if (points[i].DistanceTo(points[i + 1]) < minimum && pieces.Count > 0)
+            var elbows = (i > 0 ? 1 : 0) + (i < count - 1 || !inLine ? 1 : 0);
+            var minimum = Math.Max(elbows, 1) * ElbowSizes * size;
+            if (points[i].DistanceTo(points[i + 1]) < minimum)
             {
-                throw new InvalidOperationException($"a piece of the route is shorter than {Math.Ceiling(minimum * 304.8)} mm, too short for its elbows");
+                throw new InvalidOperationException($"a piece of the route is {Math.Round(points[i].DistanceTo(points[i + 1]) * 304.8)} mm, shorter than the {Math.Ceiling(minimum * 304.8)} mm its elbows need");
             }
 
             var piece = Duct.Create(document, systemTypeId, duct.GetTypeId(), level.Id, points[i], points[i + 1]);
@@ -197,8 +215,14 @@ internal static class EquipmentConnector
             document.Create.NewElbowFitting(EndAt(pieces[i], points[i + 1]), EndAt(pieces[i + 1], points[i + 1]));
         }
 
-        // The last piece runs along the duct's axis into its end.
+        // The last piece runs along the duct's axis into its end (a union), or meets it at an angle (an elbow).
         var last = EndAt(pieces[^1], points[^1]);
+        if (!inLine)
+        {
+            document.Create.NewElbowFitting(last, end);
+            return;
+        }
+
         try
         {
             document.Create.NewUnionFitting(last, end);
