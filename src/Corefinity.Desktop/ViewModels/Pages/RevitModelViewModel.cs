@@ -116,14 +116,15 @@ public sealed partial class RevitModelViewModel(UseCaseRunner runner, ProjectCon
         }
 
         var outcome = await Runner.RunAsync<IRevitIntegrationService, ExchangeOutcome>((s, ct) => s.ReceiveAsync(project.Id, ct)).ConfigureAwait(true);
-        await ReloadAsync(SelectedModel?.Id).ConfigureAwait(true);
+        // When something new arrived, show the model whose snapshot is newest: that is the one the engineer just asked for.
+        await ReloadAsync(SelectedModel?.Id, preferLatestSnapshot: outcome.Lines.Count > 0).ConfigureAwait(true);
         if (!quietWhenEmpty || outcome.Lines.Count > 0)
         {
             StatusMessage = outcome.Summary;
         }
     }
 
-    private async Task ReloadAsync(Domain.Common.RevitModelId? selectedId)
+    private async Task ReloadAsync(Domain.Common.RevitModelId? selectedId, bool preferLatestSnapshot = false)
     {
         if (ProjectContext.Current is not { } project)
         {
@@ -146,7 +147,9 @@ public sealed partial class RevitModelViewModel(UseCaseRunner runner, ProjectCon
             Models.Add(model);
         }
 
-        var selected = Models.FirstOrDefault(m => m.Id == selectedId) ?? Models.FirstOrDefault();
+        var selected = (preferLatestSnapshot ? Models.MaxBy(m => m.LatestSnapshotAtUtc) : null)
+            ?? Models.FirstOrDefault(m => m.Id == selectedId)
+            ?? Models.FirstOrDefault();
         if (selected == SelectedModel)
         {
             await LoadElementsAsync(selected).ConfigureAwait(true);

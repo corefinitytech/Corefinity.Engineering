@@ -4,13 +4,14 @@ This is a prototype vertical slice (master specification §15), not production-r
 Milestone 8:
 
 ## Not yet verified
-- **Revit (partly verified).** In Revit 2026.0 (26.0.4.409) the add-in loads, starts with Revit, and answers a
-  snapshot request dropped in the exchange folder with no clicks (folder watcher → `ExternalEvent` → snapshot
-  reader; checked 2026-12-17 on an empty project). **Not yet run inside Revit:** reading real Mechanical Equipment
-  elements, and executing an operation package (transaction, failure handling, read-back). Follow
-  REVIT_INTEGRATION.md, "Manual test".
-- **Desktop UI.** Every use case behind the UI is covered by workflow tests against a real SQLite database, and the
-  app starts and migrates its database, but the pages have not been clicked through end to end by a person.
+- **Revit (verified 2026-12-17 in Revit 2026.0, 26.0.4.409).** The add-in loads with Revit and answers requests
+  with no clicks. On a copy of the Autodesk HVAC sample model it read 37 Mechanical Equipment elements, and an
+  approved change (AHU-01 `CF_Airflow` = "5000 L/s") was committed in a transaction, read back and shown as Completed.
+  Not yet tried in Revit: a workshared model, and the failure paths (stale value, deleted element, model closed), which
+  are covered only by automated tests.
+- **Desktop UI (clicked through 2026-12-17).** Every page was used end to end against a separate test database:
+  project, document import, AI request export and answer import, conflict confirmation, missing information, Revit
+  snapshot, linking, mapping, operation approval, sending and receiving the result.
 - **CI.** Green on GitHub Actions (Windows runner: restore, format check, build, 294 tests). One earlier run of the
   same tests failed and its log was not available; the next run passed, so a flaky test cannot be ruled out. Failing
   tests are now reported as annotations.

@@ -93,9 +93,10 @@
         <Setter Property="BorderThickness" Value="0,0,1,1" />
     </Style>
 
-    <!-- Inline status lines shared by every page. -->
+    <!-- Inline status lines shared by every page. The area keeps room for a two-line message even when empty, so the
+         buttons below it do not move when a message appears or clears (found in the 2026-12-17 click-through). -->
     <DataTemplate x:Key="PageMessages">
-        <StackPanel>
+        <StackPanel MinHeight="58">
             <Border Background="{StaticResource Brush.ErrorBackground}" BorderBrush="{StaticResource Brush.Error}" BorderThickness="1" CornerRadius="3"
                     Padding="10,6" Margin="0,0,0,8" Visibility="{Binding ErrorMessage, Converter={StaticResource NullToVisibility}}">
                 <TextBlock Text="{Binding ErrorMessage}" Foreground="{StaticResource Brush.Error}" TextWrapping="Wrap" />

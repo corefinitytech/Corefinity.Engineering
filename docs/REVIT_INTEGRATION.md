@@ -89,10 +89,15 @@ The add-in logs to `%LOCALAPPDATA%\Corefinity\Engineering\Logs\revit-addin-*.log
 - The add-in loads at startup (log: "Revit add-in: Started").
 - A snapshot request written to `to-revit` was picked up by the watcher and answered through the `ExternalEvent`
   without any click; the request moved to `to-revit/processed` and a `revit-model-snapshot` with the model's
-  creation GUID, version GUID and save count was written to `from-revit`. The model was an empty, unsaved project, so
-  no elements were read.
+  creation GUID, version GUID and save count was written to `from-revit`.
+- On a copy of the Autodesk sample "Snowdon Towers Sample HVAC" with a text instance project parameter `CF_Airflow` on
+  Mechanical Equipment and one unit's Mark set to `AHU-01`: the snapshot read 37 elements, AHU-01 was linked by Mark,
+  and the approved change `CF_Airflow` = "5000 L/s" was committed, read back and reported Completed (add-in log:
+  "Committed and verified 1 change(s)"), with the value visible in Revit's Properties palette.
+- The add-in answers when Revit is idle. If Revit is busy or in the background it can take a few seconds longer; press
+  Receive from Revit again if it says nothing new arrived.
 
-## Manual test in Revit (still to do: elements and operations)
+## Manual test in Revit
 
 1. Close Revit, run the install script, start Revit and load the add-in when asked.
 2. Open a test model with at least one Mechanical Equipment instance whose Mark equals a confirmed entity tag
