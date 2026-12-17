@@ -14,7 +14,8 @@ namespace Corefinity.Revit.Addin.Building;
 /// 2. One transaction creates everything. An item Revit refuses is rolled back on its own (sub-transaction) and
 ///    reported; if no item could be created, the whole transaction is rolled back.
 /// 3. Ducts that meet end to end, or where a branch starts, are joined with the duct type's elbows, tees and crosses;
-///    a terminal with an open duct end right above it gets a vertical drop and an elbow.
+///    a terminal with an open duct end right above it gets a vertical drop and an elbow; a unit with a duct end of its
+///    system within 3 m is routed to it with straight pieces and elbows.
 /// 4. Read back: an item is built only if its element exists afterwards (and carries its Mark when one was given).
 /// </summary>
 internal static class BuildExecutor
@@ -174,6 +175,9 @@ internal static class BuildExecutor
             document.Regenerate();
             var terminalIds = plans.Where(p => p.Item.Kind == BuildItemKind.AirTerminal && created.ContainsKey(p.Item.ItemId)).Select(p => created[p.Item.ItemId]).ToList();
             fittingNote += TerminalConnector.Connect(document, level, terminalIds, ductIds, ConnectTolerance);
+            document.Regenerate();
+            var equipmentIds = plans.Where(p => p.Item.Kind == BuildItemKind.Equipment && created.ContainsKey(p.Item.ItemId)).Select(p => created[p.Item.ItemId]).ToList();
+            fittingNote += EquipmentConnector.Connect(document, level, equipmentIds, ductIds);
 
             var status = transaction.Commit();
             if (status != TransactionStatus.Committed)
