@@ -16,7 +16,17 @@
 
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8" IsEnabled="{Binding ProjectContext.HasProject}">
             <TextBlock DockPanel.Dock="Left" Text="Revit model:" VerticalAlignment="Center" Style="{StaticResource Muted}" Margin="0,0,6,0" />
-            <ComboBox DockPanel.Dock="Left" Width="260" ItemsSource="{Binding Models}" SelectedItem="{Binding SelectedModel}" DisplayMemberPath="Title" />
+            <ComboBox DockPanel.Dock="Left" Width="300" ItemsSource="{Binding Models}" SelectedItem="{Binding SelectedModel}"
+                      ToolTip="Models with the same name are told apart by their latest snapshot time and file path.">
+                <ComboBox.ItemTemplate>
+                    <DataTemplate>
+                        <TextBlock>
+                            <Run Text="{Binding Title, Mode=OneWay}" />
+                            <Run Text="{Binding LatestSnapshotAtUtc, Mode=OneWay, Converter={StaticResource LocalTime}, StringFormat=(snapshot {0})}" Foreground="Gray" />
+                        </TextBlock>
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                 <Button Content="Request catalog from Revit" Command="{Binding RequestCatalogCommand}" />
                 <Button Content="Receive from Revit" Command="{Binding ReceiveCommand}" />

@@ -16,9 +16,10 @@ Milestone 8:
   same tests failed and its log was not available; the next run passed, so a flaky test cannot be ruled out. Failing
   tests are now reported as annotations.
 
-- **HVAC builder (D-030).** Verified once in Revit 2026 on a test model (29 of 29 built, fittings joined). Not yet
-  tried: rectangular ducts and their fittings, a DXF file, a drawing in another unit, a large drawing, a model where
-  a family is missing (covered by the add-in's precheck, not tried in Revit).
+- **HVAC builder (D-030).** Verified once in Revit 2026 on a test model (29 of 29 built, fittings joined). Also run on
+  a new project from Revit's Metric template with its default families and rectangular ducts. Not yet tried: a DXF
+  file, a drawing in another unit, a large drawing, a model where a family is missing (covered by the add-in's
+  precheck, not tried in Revit).
 
 ## Scope limits (by design for the MVP)
 - Inputs: CSV, XLSX and DOCX for engineering data (D-023); DWG/DXF plans for the HVAC builder only (D-030). No PDF,

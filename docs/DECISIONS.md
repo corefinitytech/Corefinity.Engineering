@@ -290,7 +290,9 @@ air terminals and route ducts, milestone by milestone, with Autodesk default fam
 - **Build plan with approval.** A plan freezes the items (type, position in model mm = drawing + origin, height,
   rotation, size) against one registered model and level. Draft → Approved (engineer) → Sent → Completed /
   PartiallyCompleted / Rejected / Failed, or Discarded. Nothing is sent before approval; a plan is sent once.
-- **Families must already be loaded in the model.** This PC's Revit 2026 has no local MEP family library and the cloud
+- **Families must already be loaded in the model.** A new project from Revit's own Metric Multi-discipline template
+  already holds Autodesk default AHU, VAV unit, diffuser and grille families and rectangular duct types, which is
+  enough for the sample. This PC's Revit 2026 has no local MEP family library and the cloud
   "Load Autodesk Family" did not open (owner, 2026-12-15), so the builder does not load families. A read-only
   catalog request returns the model's levels, Mechanical Equipment and Air Terminal types (with placement type),
   duct types and duct system types, so rules can be picked from lists.

@@ -119,6 +119,12 @@ The add-in logs to `%LOCALAPPDATA%\Corefinity\Engineering\Logs\revit-addin-*.log
 - With terminal connections and the supply ducts at 3400 mm: Completed, 29 of 29, and "Connected 9 of 11 air
   terminal(s) to ducts; 2 had no open duct end of the same system above them" (the drawing's return duct does not end
   over those grilles). The drops and elbows were visible in the 3D view.
+- On a new, unsaved project from Revit's "Metric Multi-discipline" template, which already holds Autodesk's default
+  MEP families (M_Air Handling Unit - Split System - Vertical, M_VAV Unit - Parallel Fan Powered, M_Supply Diffuser,
+  M_Return Diffuser and others) and rectangular duct types: rules AHU/HRU → the AHU family, FCU → a VAV unit as a
+  stand-in, diffusers and grilles → M_Supply/M_Return Diffuser at 2700 mm, ducts → rectangular "Radius Elbows / Tees"
+  400x300 at 3400 mm and 300x250 at 3500 mm. Completed, 29 of 29 on L1, 5 junctions joined with fittings, 9 of 11
+  terminals connected, no Revit warnings.
 
 ## Manual test in Revit
 
