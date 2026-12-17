@@ -13,7 +13,8 @@ namespace Corefinity.Revit.Addin.Building;
 /// 1. Every item is checked first (level, family type, duct type, duct system); if any check fails, nothing changes.
 /// 2. One transaction creates everything. An item Revit refuses is rolled back on its own (sub-transaction) and
 ///    reported; if no item could be created, the whole transaction is rolled back.
-/// 3. Ducts that meet end to end, or where a branch starts, are joined with the duct type's elbows, tees and crosses.
+/// 3. Ducts that meet end to end, or where a branch starts, are joined with the duct type's elbows, tees and crosses;
+///    a terminal with an open duct end right above it gets a vertical drop and an elbow.
 /// 4. Read back: an item is built only if its element exists afterwards (and carries its Mark when one was given).
 /// </summary>
 internal static class BuildExecutor
@@ -22,6 +23,9 @@ internal static class BuildExecutor
 
     /// <summary>Duct ends closer than this (feet, about 5 mm) meet.</summary>
     private const double JoinTolerance = 5 / 304.8;
+
+    /// <summary>A duct end this close in plan (feet, about 50 mm) above a terminal is the terminal's duct.</summary>
+    private const double ConnectTolerance = 50 / 304.8;
 
     public static (PackageOutcome Outcome, string Message, IReadOnlyList<BuildItemResult> Results) Execute(Document document, BuildPackage package)
     {
@@ -167,6 +171,9 @@ internal static class BuildExecutor
             document.Regenerate();
             var ductIds = plans.Where(p => p.DuctType is not null && created.ContainsKey(p.Item.ItemId)).Select(p => created[p.Item.ItemId]).ToList();
             fittingNote = DuctJoiner.Join(document, ductIds, JoinTolerance);
+            document.Regenerate();
+            var terminalIds = plans.Where(p => p.Item.Kind == BuildItemKind.AirTerminal && created.ContainsKey(p.Item.ItemId)).Select(p => created[p.Item.ItemId]).ToList();
+            fittingNote += TerminalConnector.Connect(document, level, terminalIds, ductIds, ConnectTolerance);
 
             var status = transaction.Commit();
             if (status != TransactionStatus.Committed)

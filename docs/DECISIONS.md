@@ -301,7 +301,11 @@ air terminals and route ducts, milestone by milestone, with Autodesk default fam
   sub-transaction: an item Revit refuses is reported NotBuilt and the rest continue (PartiallyCompleted). Duct ends
   that meet are joined with the duct type's routing-preference fittings (2 → elbow or union, 3 → tee, 4 → cross),
   each in a sub-transaction. Read back by element after commit; Undo in Revit removes the whole build.
-- Not done yet: connecting terminals and equipment to the ducts, sizing from airflow, and pipes.
+- **Terminals are connected to the duct drawn to them:** when an open duct end of the same system classification lies
+  within 50 mm in plan above a terminal's free duct connector, a vertical drop of the duct's type and size is created
+  and joined with an elbow. The duct must be at least its size + 50 mm above the connector, or the terminal is left
+  unconnected with that reason. Terminals with no duct end above them are reported, not guessed.
+- Not done yet: connecting equipment to ducts, sizing from airflow, and pipes.
 
 ---
 

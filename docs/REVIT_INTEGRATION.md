@@ -80,6 +80,7 @@ whose `CreationGUID` matches the package; otherwise they are rejected, not queue
 |---|---|
 | `CatalogReader` | Levels, family symbols of `OST_MechanicalEquipment` and `OST_DuctTerminal` with placement type, `DuctType` (with shape) and `MechanicalSystemType`. No transaction. |
 | `BuildExecutor` | Checks every item, then one transaction: `NewFamilyInstance` (level-based: point + level, elevation set; work-plane-based: on a new reference plane at the height), `RotateElement`, Mark; `Duct.Create` with size and offset. Sub-transaction per item. Read back after commit. |
+| `TerminalConnector` | For each placed air terminal with a free duct connector, finds an open duct end of the same system within 50 mm in plan above it, creates a vertical drop of the same duct type and size, connects it to the terminal and joins it to the duct end with an elbow. |
 | `DuctJoiner` | Groups open duct ends within 5 mm and asks for elbow/union, tee or cross fittings (`NewElbowFitting`, `NewTeeFitting`, `NewCrossFitting`) from the duct type's routing preferences. |
 
 Build packages apply only to the open document whose `CreationGUID` matches; catalog requests read the active one.
@@ -115,6 +116,9 @@ The add-in logs to `%LOCALAPPDATA%\Corefinity\Engineering\Logs\revit-addin-*.log
   Supply Air / Return Air) a plan of 29 items was approved and sent. Revit reported Completed: 29 of 29 created on
   "L1 - Block 43", 5 duct junctions joined with fittings, 11 open duct ends, one warning (duplicate Mark
   AHU-01, which the model already had). A show-elements request with the 29 UniqueIds selected and zoomed to them.
+- With terminal connections and the supply ducts at 3400 mm: Completed, 29 of 29, and "Connected 9 of 11 air
+  terminal(s) to ducts; 2 had no open duct end of the same system above them" (the drawing's return duct does not end
+  over those grilles). The drops and elbows were visible in the 3D view.
 
 ## Manual test in Revit
 
