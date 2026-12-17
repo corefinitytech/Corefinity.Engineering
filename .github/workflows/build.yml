@@ -19,8 +19,8 @@ jobs:
     # The Revit add-in is intentionally not built in CI: hosted runners have no authorised Revit installation.
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
       - name: Restore
@@ -30,4 +30,12 @@ jobs:
       - name: Build
         run: dotnet build Corefinity.Engineering.sln -c Release --no-restore
       - name: Test
-        run: dotnet test --solution Corefinity.Engineering.sln -c Release --no-build
+        shell: pwsh
+        run: |
+          dotnet test --solution Corefinity.Engineering.sln -c Release --no-build 2>&1 | Tee-Object -FilePath test-output.log
+          if ($LASTEXITCODE -ne 0) {
+            # Failures as annotations, so they can be read without opening the log.
+            Select-String -Path test-output.log -Pattern '^failed |Assert\.|Exception:|Expected:|Actual:|  at Corefinity' |
+              Select-Object -First 40 | ForEach-Object { Write-Output "::error::$($_.Line.Trim())" }
+            exit 1
+          }
