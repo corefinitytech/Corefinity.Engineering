@@ -4,12 +4,16 @@ This is a prototype vertical slice (master specification §15), not production-r
 Milestone 8:
 
 ## Not yet verified
-- **Revit.** The add-in compiles against the installed Revit 2026.0 API, and its rules (`OperationPreconditions`)
-  are unit-tested, but it has **never been loaded or run inside Revit**: the ribbon, folder watcher, snapshot
-  reader, transaction, failure handling and read-back are unproven. Follow REVIT_INTEGRATION.md, "Manual test".
+- **Revit (partly verified).** In Revit 2026.0 (26.0.4.409) the add-in loads, starts with Revit, and answers a
+  snapshot request dropped in the exchange folder with no clicks (folder watcher → `ExternalEvent` → snapshot
+  reader; checked 2026-12-17 on an empty project). **Not yet run inside Revit:** reading real Mechanical Equipment
+  elements, and executing an operation package (transaction, failure handling, read-back). Follow
+  REVIT_INTEGRATION.md, "Manual test".
 - **Desktop UI.** Every use case behind the UI is covered by workflow tests against a real SQLite database, and the
   app starts and migrates its database, but the pages have not been clicked through end to end by a person.
-- **CI.** The GitHub Actions workflow has not run on these commits (they have not been pushed yet).
+- **CI.** Green on GitHub Actions (Windows runner: restore, format check, build, 294 tests). One earlier run of the
+  same tests failed and its log was not available; the next run passed, so a flaky test cannot be ruled out. Failing
+  tests are now reported as annotations.
 
 ## Scope limits (by design for the MVP)
 - Inputs: CSV, XLSX and DOCX only. No PDF, DWG, IFC or images (D-023).

@@ -84,7 +84,15 @@ whose `CreationGUID` matches the package; otherwise they are rejected, not queue
 It writes only to `%APPDATA%\Autodesk\Revit\Addins\2026` (manifest `Corefinity.addin` and folder `Corefinity`).
 The add-in logs to `%LOCALAPPDATA%\Corefinity\Engineering\Logs\revit-addin-*.log`.
 
-## Manual test in Revit (to do; not yet performed)
+## Verified in Revit 2026.0 (2026-12-17)
+
+- The add-in loads at startup (log: "Revit add-in: Started").
+- A snapshot request written to `to-revit` was picked up by the watcher and answered through the `ExternalEvent`
+  without any click; the request moved to `to-revit/processed` and a `revit-model-snapshot` with the model's
+  creation GUID, version GUID and save count was written to `from-revit`. The model was an empty, unsaved project, so
+  no elements were read.
+
+## Manual test in Revit (still to do: elements and operations)
 
 1. Close Revit, run the install script, start Revit and load the add-in when asked.
 2. Open a test model with at least one Mechanical Equipment instance whose Mark equals a confirmed entity tag
