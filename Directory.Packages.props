@@ -19,6 +19,8 @@
     <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageVersion Include="DocumentFormat.OpenXml" Version="3.5.1" />
     <PackageVersion Include="LateApexEarlySpeed.Json.Schema" Version="5.0.1" />
+    <!-- DWG/DXF reading for the HVAC builder (MIT). D-030. -->
+    <PackageVersion Include="ACadSharp" Version="3.8.30" />
   </ItemGroup>
   <ItemGroup Label="Build-time only">
     <!-- Migrations tooling; referenced with PrivateAssets=all so it never ships. D-019. -->

@@ -5,6 +5,15 @@ using Corefinity.SampleGenerator;
 //       Writes the synthetic samples into <repo>/samples.
 //   dotnet run --project tools/Corefinity.SampleGenerator -- answer <extraction-request.json> <answer.json> [repo-root]
 //       Writes the demonstration observation package for that request (stands in for the AI step; see samples/README.md).
+//   dotnet run --project tools/Corefinity.SampleGenerator -- drawing <out.dwg>
+//       Writes the synthetic HVAC plan for the HVAC builder (D-030).
+if (args.Length >= 2 && args[0] == "drawing")
+{
+    HvacDrawing.Write(args[1]);
+    Console.WriteLine($"HVAC plan written to {args[1]}.");
+    return;
+}
+
 if (args.Length >= 3 && args[0] == "answer")
 {
     var repository = args.Length > 3 ? args[3] : Directory.GetCurrentDirectory();

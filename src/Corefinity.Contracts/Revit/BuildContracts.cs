@@ -1,0 +1,92 @@
+using Corefinity.Contracts.Common;
+
+namespace Corefinity.Contracts.Revit;
+
+/// <summary>Contract types of the HVAC builder (D-030).</summary>
+public static class BuildContractTypes
+{
+    /// <summary>Desktop → Revit: an engineer-approved plan of elements to create.</summary>
+    public const string BuildPackage = "corefinity.revit-build-package";
+
+    /// <summary>Revit → desktop: what was created, with each element's UniqueId.</summary>
+    public const string BuildResult = "corefinity.revit-build-result";
+
+    /// <summary>Desktop → Revit: list the levels, family types, duct types and duct systems of the active model.</summary>
+    public const string CatalogRequest = "corefinity.revit-catalog-request";
+
+    /// <summary>Revit → desktop: the catalog of the active model.</summary>
+    public const string ModelCatalog = "corefinity.revit-model-catalog";
+}
+
+public enum BuildItemKind
+{
+    Equipment = 1,
+    AirTerminal = 2,
+    Duct = 3,
+}
+
+/// <summary>
+/// Elements to create in one model, on one level. Coordinates are millimetres from the model's internal origin;
+/// heights are above the level. All items are checked first (level, types, systems); if any check fails nothing is
+/// created. Otherwise everything is created in one transaction, or nothing is.
+/// </summary>
+public sealed record BuildPackage(
+    ContractHeader Header,
+    RevitModelIdentity TargetModel,
+    string LevelName,
+    IReadOnlyList<BuildItemSpec> Items);
+
+/// <summary>
+/// One element. Equipment and air terminals: <see cref="FamilyName"/> and <see cref="TypeName"/> of a loaded family,
+/// placed at (X, Y) with <see cref="RotationDegrees"/>. Ducts: <see cref="TypeName"/> is the duct type and
+/// <see cref="SystemTypeName"/> the duct system type, from (X, Y) to (X2, Y2), rectangular (width, height) or round
+/// (diameter). <see cref="Mark"/> is written to the element's Mark when given.
+/// </summary>
+public sealed record BuildItemSpec(
+    Guid ItemId,
+    BuildItemKind Kind,
+    string? Mark,
+    string? FamilyName,
+    string TypeName,
+    string? SystemTypeName,
+    double X,
+    double Y,
+    double? X2,
+    double? Y2,
+    double OffsetMm,
+    double RotationDegrees,
+    double? WidthMm,
+    double? HeightMm,
+    double? DiameterMm);
+
+public sealed record BuildResult(
+    ContractHeader Header,
+    Guid BuildPackageId,
+    RevitHost Host,
+    RevitModelIdentity? Model,
+    PackageOutcome Outcome,
+    string Message,
+    IReadOnlyList<BuildItemResult> Items);
+
+/// <summary><see cref="ElementUniqueId"/> is set when the element was created and read back.</summary>
+public sealed record BuildItemResult(Guid ItemId, bool Built, string? ElementUniqueId, string Message);
+
+public sealed record CatalogRequest(ContractHeader Header);
+
+public sealed record ModelCatalog(
+    ContractHeader Header,
+    Guid RequestId,
+    RevitHost Host,
+    RevitModelIdentity Model,
+    IReadOnlyList<CatalogLevel> Levels,
+    IReadOnlyList<CatalogFamilyType> FamilyTypes,
+    IReadOnlyList<CatalogDuctType> DuctTypes,
+    IReadOnlyList<string> DuctSystemTypes);
+
+public sealed record CatalogLevel(string Name, double ElevationMm);
+
+/// <summary>A loaded family type. <see cref="Category"/> is "Mechanical Equipment" or "Air Terminals".</summary>
+public sealed record CatalogFamilyType(string Category, string FamilyName, string TypeName, string Placement);
+
+/// <summary><see cref="Shape"/> is Rectangular, Round or Oval.</summary>
+public sealed record CatalogDuctType(string Name, string Shape);

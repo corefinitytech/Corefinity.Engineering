@@ -262,6 +262,183 @@ namespace Corefinity.Infrastructure.Persistence.Migrations
                     b.ToTable("EngineeringEntities", (string)null);
                 });
 
+            modelBuilder.Entity("Corefinity.Domain.HvacBuild.BuildPlan", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long?>("ApprovedAtUtc")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ApprovedBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("CreatedAtUtc")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("DrawingHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT")
+                        .IsFixedLength();
+
+                    b.Property<string>("DrawingName")
+                        .IsRequired()
+                        .HasMaxLength(260)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("LevelName")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("TEXT");
+
+                    b.Property<double>("OriginXMm")
+                        .HasColumnType("REAL");
+
+                    b.Property<double>("OriginYMm")
+                        .HasColumnType("REAL");
+
+                    b.Property<Guid?>("PackageId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long?>("ResultAtUtc")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ResultMessage")
+                        .HasMaxLength(8000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("RevitModelId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long?>("SentAtUtc")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RevitModelId");
+
+                    b.HasIndex("ProjectId", "PackageId");
+
+                    b.ToTable("BuildPlans", (string)null);
+                });
+
+            modelBuilder.Entity("Corefinity.Domain.HvacBuild.BuildRule", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<double?>("DiameterMm")
+                        .HasColumnType("REAL");
+
+                    b.Property<string>("FamilyName")
+                        .HasMaxLength(256)
+                        .HasColumnType("TEXT");
+
+                    b.Property<double?>("HeightMm")
+                        .HasColumnType("REAL");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("NormalizedSource")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("TEXT");
+
+                    b.Property<double>("OffsetMm")
+                        .HasColumnType("REAL");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SystemTypeName")
+                        .HasMaxLength(256)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("TagPrefix")
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("TypeName")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("UpdatedAtUtc")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("UpdatedBy")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<double?>("WidthMm")
+                        .HasColumnType("REAL");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProjectId", "Kind", "NormalizedSource")
+                        .IsUnique();
+
+                    b.ToTable("BuildRules", (string)null);
+                });
+
+            modelBuilder.Entity("Corefinity.Domain.HvacBuild.ModelCatalogRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("CapturedAtUtc")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("PackageId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("ReceivedAtUtc")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("RevitModelId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RevitModelId");
+
+                    b.HasIndex("ProjectId", "PackageId")
+                        .IsUnique();
+
+                    b.ToTable("ModelCatalogs", (string)null);
+                });
+
             modelBuilder.Entity("Corefinity.Domain.Models.ModelReference", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1268,6 +1445,134 @@ namespace Corefinity.Infrastructure.Persistence.Migrations
                         });
 
                     b.Navigation("Attributes");
+                });
+
+            modelBuilder.Entity("Corefinity.Domain.HvacBuild.BuildPlan", b =>
+                {
+                    b.HasOne("Corefinity.Domain.Projects.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Corefinity.Domain.Models.RevitModel", null)
+                        .WithMany()
+                        .HasForeignKey("RevitModelId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.OwnsMany("Corefinity.Domain.HvacBuild.BuildItem", "Items", b1 =>
+                        {
+                            b1.Property<Guid>("BuildPlanId")
+                                .HasColumnType("TEXT");
+
+                            b1.Property<Guid>("ItemId")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("TEXT");
+
+                            b1.Property<double?>("DiameterMm")
+                                .HasColumnType("REAL");
+
+                            b1.Property<string>("ElementUniqueId")
+                                .HasMaxLength(100)
+                                .HasColumnType("TEXT");
+
+                            b1.Property<string>("FamilyName")
+                                .HasMaxLength(256)
+                                .HasColumnType("TEXT");
+
+                            b1.Property<double?>("HeightMm")
+                                .HasColumnType("REAL");
+
+                            b1.Property<string>("Kind")
+                                .IsRequired()
+                                .HasMaxLength(32)
+                                .HasColumnType("TEXT");
+
+                            b1.Property<string>("Message")
+                                .HasMaxLength(2000)
+                                .HasColumnType("TEXT");
+
+                            b1.Property<double>("OffsetMm")
+                                .HasColumnType("REAL");
+
+                            b1.Property<double>("RotationDegrees")
+                                .HasColumnType("REAL");
+
+                            b1.Property<int>("Sequence")
+                                .HasColumnType("INTEGER");
+
+                            b1.Property<string>("Source")
+                                .IsRequired()
+                                .HasMaxLength(256)
+                                .HasColumnType("TEXT");
+
+                            b1.Property<string>("Status")
+                                .IsRequired()
+                                .HasMaxLength(32)
+                                .HasColumnType("TEXT");
+
+                            b1.Property<string>("SystemTypeName")
+                                .HasMaxLength(256)
+                                .HasColumnType("TEXT");
+
+                            b1.Property<string>("Tag")
+                                .HasMaxLength(64)
+                                .HasColumnType("TEXT");
+
+                            b1.Property<string>("TypeName")
+                                .IsRequired()
+                                .HasMaxLength(256)
+                                .HasColumnType("TEXT");
+
+                            b1.Property<double?>("WidthMm")
+                                .HasColumnType("REAL");
+
+                            b1.Property<double>("X")
+                                .HasColumnType("REAL");
+
+                            b1.Property<double?>("X2")
+                                .HasColumnType("REAL");
+
+                            b1.Property<double>("Y")
+                                .HasColumnType("REAL");
+
+                            b1.Property<double?>("Y2")
+                                .HasColumnType("REAL");
+
+                            b1.HasKey("BuildPlanId", "ItemId");
+
+                            b1.ToTable("BuildItems", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("BuildPlanId");
+                        });
+
+                    b.Navigation("Items");
+                });
+
+            modelBuilder.Entity("Corefinity.Domain.HvacBuild.BuildRule", b =>
+                {
+                    b.HasOne("Corefinity.Domain.Projects.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Corefinity.Domain.HvacBuild.ModelCatalogRecord", b =>
+                {
+                    b.HasOne("Corefinity.Domain.Projects.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Corefinity.Domain.Models.RevitModel", null)
+                        .WithMany()
+                        .HasForeignKey("RevitModelId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Corefinity.Domain.Models.ModelReference", b =>

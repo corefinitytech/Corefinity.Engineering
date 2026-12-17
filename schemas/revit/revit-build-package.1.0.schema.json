@@ -1,0 +1,242 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:corefinity:schema:revit-build-package:1.0",
+  "title": "Corefinity Revit build package 1.0",
+  "description": "Desktop to Revit: engineer-approved elements to create on one level of the target model (HVAC builder, D-030). All checked first; created in one transaction or not at all.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "header",
+    "targetModel",
+    "levelName",
+    "items"
+  ],
+  "properties": {
+    "header": {
+      "$ref": "#/$defs/header"
+    },
+    "targetModel": {
+      "$ref": "#/$defs/model"
+    },
+    "levelName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "items": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 2000,
+      "items": {
+        "$ref": "#/$defs/item"
+      }
+    }
+  },
+  "$defs": {
+    "header": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contractType",
+        "schemaVersion",
+        "packageId",
+        "projectId",
+        "createdAtUtc"
+      ],
+      "properties": {
+        "contractType": {
+          "const": "corefinity.revit-build-package"
+        },
+        "schemaVersion": {
+          "type": "string",
+          "pattern": "^1\\.0$"
+        },
+        "packageId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "projectId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "createdAtUtc": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "(Z|[+-]00:00)$"
+        }
+      }
+    },
+    "model": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "documentCreationGuid",
+        "title",
+        "pathName",
+        "isWorkshared",
+        "versionGuid",
+        "numberOfSaves"
+      ],
+      "properties": {
+        "documentCreationGuid": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Revit Document.CreationGUID."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 260
+        },
+        "pathName": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 1024
+        },
+        "isWorkshared": {
+          "type": "boolean"
+        },
+        "versionGuid": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "numberOfSaves": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        }
+      }
+    },
+    "item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "itemId",
+        "kind",
+        "mark",
+        "familyName",
+        "typeName",
+        "systemTypeName",
+        "x",
+        "y",
+        "x2",
+        "y2",
+        "offsetMm",
+        "rotationDegrees",
+        "widthMm",
+        "heightMm",
+        "diameterMm"
+      ],
+      "properties": {
+        "itemId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "kind": {
+          "enum": [
+            "equipment",
+            "air-terminal",
+            "duct"
+          ]
+        },
+        "mark": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "familyName": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "typeName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "systemTypeName": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "x": {
+          "type": "number",
+          "minimum": -10000000.0,
+          "maximum": 10000000.0
+        },
+        "y": {
+          "type": "number",
+          "minimum": -10000000.0,
+          "maximum": 10000000.0
+        },
+        "x2": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": -10000000.0,
+          "maximum": 10000000.0
+        },
+        "y2": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": -10000000.0,
+          "maximum": 10000000.0
+        },
+        "offsetMm": {
+          "type": "number",
+          "minimum": -100000.0,
+          "maximum": 100000.0
+        },
+        "rotationDegrees": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 360
+        },
+        "widthMm": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 1,
+          "maximum": 10000.0
+        },
+        "heightMm": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 1,
+          "maximum": 10000.0
+        },
+        "diameterMm": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 1,
+          "maximum": 10000.0
+        }
+      },
+      "description": "Millimetres from the model's internal origin; heights above the level. Ducts use x2/y2, the duct type in typeName and systemTypeName."
+    }
+  }
+}

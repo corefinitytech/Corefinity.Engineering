@@ -1,7 +1,9 @@
 using Corefinity.Application;
 using Corefinity.Application.Common.Abstractions;
+using Corefinity.Contracts.Cad;
 using Corefinity.Contracts.Extraction;
 using Corefinity.DocumentProcessing;
+using Corefinity.DocumentProcessing.Cad;
 using Corefinity.Infrastructure.DependencyInjection;
 
 using Microsoft.Extensions.Configuration;
@@ -52,6 +54,8 @@ public sealed class TestHost : IAsyncDisposable
         {
             services.AddSingleton<IDocumentExtractor>(extractor); // as the desktop composition root does
         }
+
+        services.AddSingleton<ICadReader, AcadCadReader>();
 
         configure?.Invoke(services);
         var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });

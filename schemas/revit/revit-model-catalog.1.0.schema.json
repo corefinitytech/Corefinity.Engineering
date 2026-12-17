@@ -1,0 +1,238 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:corefinity:schema:revit-model-catalog:1.0",
+  "title": "Corefinity Revit model catalog 1.0",
+  "description": "Revit to desktop: what the HVAC builder can use in the active model.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "header",
+    "requestId",
+    "host",
+    "model",
+    "levels",
+    "familyTypes",
+    "ductTypes",
+    "ductSystemTypes"
+  ],
+  "properties": {
+    "header": {
+      "$ref": "#/$defs/header"
+    },
+    "requestId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "host": {
+      "$ref": "#/$defs/host"
+    },
+    "model": {
+      "$ref": "#/$defs/model"
+    },
+    "levels": {
+      "type": "array",
+      "maxItems": 1000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "elevationMm"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "elevationMm": {
+            "type": "number"
+          }
+        }
+      }
+    },
+    "familyTypes": {
+      "type": "array",
+      "maxItems": 20000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "category",
+          "familyName",
+          "typeName",
+          "placement"
+        ],
+        "properties": {
+          "category": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "familyName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "typeName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "placement": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        }
+      }
+    },
+    "ductTypes": {
+      "type": "array",
+      "maxItems": 5000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "shape"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "shape": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 50
+          }
+        }
+      }
+    },
+    "ductSystemTypes": {
+      "type": "array",
+      "maxItems": 5000,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 256
+      }
+    }
+  },
+  "$defs": {
+    "header": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contractType",
+        "schemaVersion",
+        "packageId",
+        "projectId",
+        "createdAtUtc"
+      ],
+      "properties": {
+        "contractType": {
+          "const": "corefinity.revit-model-catalog"
+        },
+        "schemaVersion": {
+          "type": "string",
+          "pattern": "^1\\.0$"
+        },
+        "packageId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "projectId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "createdAtUtc": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "(Z|[+-]00:00)$"
+        }
+      }
+    },
+    "host": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "versionNumber",
+        "versionBuild",
+        "subVersionNumber",
+        "addinVersion"
+      ],
+      "properties": {
+        "versionNumber": {
+          "type": "string",
+          "maxLength": 50
+        },
+        "versionBuild": {
+          "type": "string",
+          "maxLength": 50
+        },
+        "subVersionNumber": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 50
+        },
+        "addinVersion": {
+          "type": "string",
+          "maxLength": 50
+        }
+      }
+    },
+    "model": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "documentCreationGuid",
+        "title",
+        "pathName",
+        "isWorkshared",
+        "versionGuid",
+        "numberOfSaves"
+      ],
+      "properties": {
+        "documentCreationGuid": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Revit Document.CreationGUID."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 260
+        },
+        "pathName": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 1024
+        },
+        "isWorkshared": {
+          "type": "boolean"
+        },
+        "versionGuid": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "numberOfSaves": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        }
+      }
+    }
+  }
+}

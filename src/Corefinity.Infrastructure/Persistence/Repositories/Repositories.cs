@@ -4,6 +4,7 @@ using Corefinity.Domain.Common;
 using Corefinity.Domain.Conflicts;
 using Corefinity.Domain.Documents;
 using Corefinity.Domain.EngineeringEntities;
+using Corefinity.Domain.HvacBuild;
 using Corefinity.Domain.Models;
 using Corefinity.Domain.Observations;
 using Corefinity.Domain.Operations;
@@ -269,3 +270,46 @@ internal sealed class ExecutionRecordRepository(CorefinityDbContext context) : I
     public async Task<IReadOnlyList<ExecutionRecord>> ListByProjectAsync(ProjectId projectId, CancellationToken cancellationToken) =>
         await context.ExecutionRecords.AsNoTracking().Where(e => e.ProjectId == projectId).ToListAsync(cancellationToken).ConfigureAwait(false);
 }
+
+internal sealed class BuildRuleRepository(CorefinityDbContext context) : IBuildRuleRepository
+{
+    public void Add(BuildRule rule) => context.BuildRules.Add(rule);
+
+    public void Remove(BuildRule rule) => context.BuildRules.Remove(rule);
+
+    public Task<BuildRule?> FindAsync(BuildRuleId id, CancellationToken cancellationToken) =>
+        context.BuildRules.SingleOrDefaultAsync(r => r.Id == id, cancellationToken);
+
+    public async Task<IReadOnlyList<BuildRule>> ListByProjectAsync(ProjectId projectId, CancellationToken cancellationToken) =>
+        await context.BuildRules.Where(r => r.ProjectId == projectId).ToListAsync(cancellationToken).ConfigureAwait(false);
+}
+
+internal sealed class BuildPlanRepository(CorefinityDbContext context) : IBuildPlanRepository
+{
+    public void Add(BuildPlan plan) => context.BuildPlans.Add(plan);
+
+    public Task<BuildPlan?> FindAsync(BuildPlanId id, CancellationToken cancellationToken) =>
+        context.BuildPlans.SingleOrDefaultAsync(p => p.Id == id, cancellationToken);
+
+    public Task<BuildPlan?> FindByPackageAsync(ProjectId projectId, Guid packageId, CancellationToken cancellationToken) =>
+        context.BuildPlans.SingleOrDefaultAsync(p => p.ProjectId == projectId && p.PackageId == packageId, cancellationToken);
+
+    public async Task<IReadOnlyList<BuildPlan>> ListByProjectAsync(ProjectId projectId, CancellationToken cancellationToken) =>
+        await context.BuildPlans.AsNoTracking().Where(p => p.ProjectId == projectId).ToListAsync(cancellationToken).ConfigureAwait(false);
+}
+
+internal sealed class ModelCatalogRepository(CorefinityDbContext context) : IModelCatalogRepository
+{
+    public void Add(ModelCatalogRecord record) => context.ModelCatalogs.Add(record);
+
+    public Task<bool> PackageExistsAsync(ProjectId projectId, Guid packageId, CancellationToken cancellationToken) =>
+        context.ModelCatalogs.AnyAsync(c => c.ProjectId == projectId && c.PackageId == packageId, cancellationToken);
+
+    public async Task<ModelCatalogRecord?> LatestAsync(RevitModelId modelId, CancellationToken cancellationToken)
+    {
+        // SQLite cannot order by DateTimeOffset; the newest is found in memory among this model's few catalogs.
+        var all = await context.ModelCatalogs.AsNoTracking().Where(c => c.RevitModelId == modelId).ToListAsync(cancellationToken).ConfigureAwait(false);
+        return all.MaxBy(c => c.CapturedAtUtc);
+    }
+}
+

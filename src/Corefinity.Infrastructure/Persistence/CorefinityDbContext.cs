@@ -3,6 +3,7 @@ using Corefinity.Domain.Common;
 using Corefinity.Domain.Conflicts;
 using Corefinity.Domain.Documents;
 using Corefinity.Domain.EngineeringEntities;
+using Corefinity.Domain.HvacBuild;
 using Corefinity.Domain.Models;
 using Corefinity.Domain.Observations;
 using Corefinity.Domain.Operations;
@@ -52,6 +53,12 @@ public sealed class CorefinityDbContext(DbContextOptions<CorefinityDbContext> op
     public DbSet<ParameterMapping> ParameterMappings => Set<ParameterMapping>();
 
     public DbSet<ReviewMark> ReviewMarks => Set<ReviewMark>();
+
+    public DbSet<BuildRule> BuildRules => Set<BuildRule>();
+
+    public DbSet<BuildPlan> BuildPlans => Set<BuildPlan>();
+
+    public DbSet<ModelCatalogRecord> ModelCatalogs => Set<ModelCatalogRecord>();
 
     public DbSet<ModelOperation> ModelOperations => Set<ModelOperation>();
 

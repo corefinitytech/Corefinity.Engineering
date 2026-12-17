@@ -2,6 +2,7 @@ using Corefinity.Application.Common.Diagnostics;
 using Corefinity.Application.Documents;
 using Corefinity.Application.EngineeringData;
 using Corefinity.Application.Extraction;
+using Corefinity.Application.HvacBuild;
 using Corefinity.Application.Integrations;
 using Corefinity.Application.Operations;
 using Corefinity.Application.Projects;
@@ -31,6 +32,9 @@ public static class ApplicationServiceCollectionExtensions
         services.TryAddScoped<IRevitIntegrationService, RevitIntegrationService>();
         services.TryAddScoped<IOperationService, OperationService>();
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IRevitResponseHandler, ExecutionResultHandler>());
+        services.TryAddScoped<IHvacBuilderService, HvacBuilderService>();
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<IRevitResponseHandler, BuildResultHandler>());
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<IRevitResponseHandler, ModelCatalogHandler>());
         return services;
     }
 }

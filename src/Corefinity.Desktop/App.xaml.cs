@@ -3,12 +3,14 @@ using System.Windows.Threading;
 
 using Corefinity.Application;
 using Corefinity.Application.Common.Abstractions;
+using Corefinity.Contracts.Cad;
 using Corefinity.Contracts.Extraction;
 using Corefinity.Desktop.Services;
 using Corefinity.Desktop.ViewModels;
 using Corefinity.Desktop.ViewModels.Pages;
 using Corefinity.Desktop.Views;
 using Corefinity.DocumentProcessing;
+using Corefinity.DocumentProcessing.Cad;
 using Corefinity.Infrastructure.DependencyInjection;
 using Corefinity.Infrastructure.Logging;
 
@@ -106,6 +108,8 @@ public partial class App
         {
             builder.Services.AddSingleton<IDocumentExtractor>(extractor);
         }
+
+        builder.Services.AddSingleton<ICadReader, AcadCadReader>();
 
         builder.Services.AddSingleton<UseCaseRunner>();
         builder.Services.AddSingleton<ProjectContext>();

@@ -1,0 +1,295 @@
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text.Json;
+
+using Corefinity.Application.Common.Abstractions;
+using Corefinity.Application.Common.Errors;
+using Corefinity.Contracts.Cad;
+using Corefinity.Contracts.Common;
+using Corefinity.Contracts.Revit;
+using Corefinity.Domain.Audit;
+using Corefinity.Domain.Common;
+using Corefinity.Domain.HvacBuild;
+using Corefinity.Domain.Models;
+
+namespace Corefinity.Application.HvacBuild;
+
+/// <summary>
+/// The HVAC builder (D-030): read a DWG plan, turn its blocks and duct lines into Revit elements through project
+/// rules, have an engineer approve the plan, and send it to the Revit add-in, which creates everything in one
+/// transaction or nothing.
+/// </summary>
+public interface IHvacBuilderService
+{
+    Task<DrawingSummary> ReadDrawingAsync(string path, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<BuildRuleView>> ListRulesAsync(ProjectId projectId, CancellationToken cancellationToken);
+
+    /// <summary>Adds the rule, or updates the rule of the same kind for the same block or layer.</summary>
+    Task<string> SaveRuleAsync(ProjectId projectId, BuildRuleSpec spec, CancellationToken cancellationToken);
+
+    Task<string> DeleteRuleAsync(BuildRuleId ruleId, CancellationToken cancellationToken);
+
+    /// <summary>Asks the add-in for the active model's levels, family types, duct types and duct systems.</summary>
+    Task<string> RequestCatalogAsync(ProjectId projectId, CancellationToken cancellationToken);
+
+    Task<CatalogView?> GetCatalogAsync(RevitModelId modelId, CancellationToken cancellationToken);
+
+    Task<CreatePlanOutcome> CreatePlanAsync(CreatePlanRequest request, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<BuildPlanView>> ListPlansAsync(ProjectId projectId, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<BuildItemView>> ListItemsAsync(BuildPlanId planId, CancellationToken cancellationToken);
+
+    Task<string> ApproveAsync(BuildPlanId planId, CancellationToken cancellationToken);
+
+    Task<string> DiscardAsync(BuildPlanId planId, CancellationToken cancellationToken);
+
+    /// <summary>Writes the build package of an approved plan to the exchange folder.</summary>
+    Task<string> SendAsync(BuildPlanId planId, CancellationToken cancellationToken);
+}
+
+internal sealed class HvacBuilderService(
+    IProjectRepository projects,
+    IRevitModelRepository models,
+    IBuildRuleRepository rules,
+    IBuildPlanRepository plans,
+    IModelCatalogRepository catalogs,
+    IEnumerable<ICadReader> readers,
+    IRevitExchange exchange,
+    IAuditLog auditLog,
+    IUnitOfWork unitOfWork,
+    ICurrentUser currentUser,
+    TimeProvider clock) : IHvacBuilderService
+{
+    public Task<DrawingSummary> ReadDrawingAsync(string path, CancellationToken cancellationToken)
+    {
+        var layout = Read(path, cancellationToken);
+        var blocks = layout.Blocks
+            .GroupBy(b => b.Name.Trim().ToUpperInvariant())
+            .Select(g => new DrawingBlockSummary(g.First().Name, string.Join(", ", g.Select(b => b.Layer).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.Ordinal)), g.Count(),
+                g.Any(b => b.Attributes.Count > 0) ? string.Join(", ", g.SelectMany(b => b.Attributes.Keys).Distinct(StringComparer.OrdinalIgnoreCase)) : null))
+            .OrderBy(b => b.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        var lines = layout.Polylines
+            .GroupBy(p => p.Layer.Trim().ToUpperInvariant())
+            .Select(g => new DrawingLayerSummary(g.First().Layer, g.Count(),
+                Math.Round(g.Sum(p => p.Points.Zip(p.Points.Skip(1), (a, b) => a.DistanceTo(b)).Sum()) / 1000, 2)))
+            .OrderBy(l => l.Layer, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        return Task.FromResult(new DrawingSummary(layout.SourceName, layout.Units, blocks, lines, layout.Labels.Count, layout.Warnings));
+    }
+
+    public async Task<IReadOnlyList<BuildRuleView>> ListRulesAsync(ProjectId projectId, CancellationToken cancellationToken)
+    {
+        var list = await rules.ListByProjectAsync(projectId, cancellationToken).ConfigureAwait(false);
+        return [.. list.OrderBy(r => r.Kind).ThenBy(r => r.Source, StringComparer.OrdinalIgnoreCase).Select(BuildRuleView.From)];
+    }
+
+    public async Task<string> SaveRuleAsync(ProjectId projectId, BuildRuleSpec spec, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(spec);
+        await RequireActiveProjectAsync(projectId, cancellationToken).ConfigureAwait(false);
+        var now = clock.GetUtcNow();
+        var normalized = BuildRule.Normalize(spec.Source);
+        var existing = (await rules.ListByProjectAsync(projectId, cancellationToken).ConfigureAwait(false))
+            .FirstOrDefault(r => r.Kind == spec.Kind && r.NormalizedSource == normalized);
+        BuildRule rule;
+        string verb;
+        if (existing is null)
+        {
+            rule = BuildRule.Create(projectId, spec, currentUser.Name, now);
+            rules.Add(rule);
+            verb = "Added";
+        }
+        else
+        {
+            existing.Update(spec, currentUser.Name, now);
+            rule = existing;
+            verb = "Updated";
+        }
+
+        var summary = $"{verb} rule: {BuildRuleView.From(rule).Describe()}.";
+        Audit(projectId, now, "build.rule-saved", rule.Id.Value, summary);
+        await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return summary;
+    }
+
+    public async Task<string> DeleteRuleAsync(BuildRuleId ruleId, CancellationToken cancellationToken)
+    {
+        var rule = await rules.FindAsync(ruleId, cancellationToken).ConfigureAwait(false) ?? throw NotFoundException.For("Build rule", ruleId);
+        await RequireActiveProjectAsync(rule.ProjectId, cancellationToken).ConfigureAwait(false);
+        var summary = $"Deleted rule: {BuildRuleView.From(rule).Describe()}.";
+        rules.Remove(rule);
+        Audit(rule.ProjectId, clock.GetUtcNow(), "build.rule-deleted", rule.Id.Value, summary);
+        await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return summary;
+    }
+
+    public async Task<string> RequestCatalogAsync(ProjectId projectId, CancellationToken cancellationToken)
+    {
+        await RequireActiveProjectAsync(projectId, cancellationToken).ConfigureAwait(false);
+        var now = clock.GetUtcNow();
+        var request = new CatalogRequest(new ContractHeader(BuildContractTypes.CatalogRequest, RevitContractTypes.Version, Guid.NewGuid(), projectId.Value, now));
+        var path = exchange.Send(RevitExchangeFolder.FileName(request.Header.ContractType, request.Header.PackageId), JsonSerializer.Serialize(request, ContractJson.Options));
+        Audit(projectId, now, "build.catalog-requested", projectId.Value, "Asked Revit for the active model's levels, family types, duct types and duct systems.");
+        await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return path;
+    }
+
+    public async Task<CatalogView?> GetCatalogAsync(RevitModelId modelId, CancellationToken cancellationToken)
+    {
+        var record = await catalogs.LatestAsync(modelId, cancellationToken).ConfigureAwait(false);
+        if (record is null)
+        {
+            return null;
+        }
+
+        var catalog = JsonSerializer.Deserialize<ModelCatalog>(record.Content, ContractJson.Options)!;
+        return new CatalogView(
+            record.CapturedAtUtc,
+            [.. catalog.Levels.OrderBy(l => l.ElevationMm).Select(l => l.Name)],
+            [.. catalog.FamilyTypes],
+            [.. catalog.DuctTypes],
+            [.. catalog.DuctSystemTypes.Order(StringComparer.OrdinalIgnoreCase)]);
+    }
+
+    public async Task<CreatePlanOutcome> CreatePlanAsync(CreatePlanRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        await RequireActiveProjectAsync(request.ProjectId, cancellationToken).ConfigureAwait(false);
+        var model = await models.FindAsync(request.ModelId, cancellationToken).ConfigureAwait(false) ?? throw NotFoundException.For("Revit model", request.ModelId);
+        if (model.ProjectId != request.ProjectId)
+        {
+            throw new DomainException("That Revit model belongs to another project.");
+        }
+
+        var ruleList = await rules.ListByProjectAsync(request.ProjectId, cancellationToken).ConfigureAwait(false);
+        if (ruleList.Count == 0)
+        {
+            throw new DomainException("Add at least one rule first: which block or layer becomes which Revit type.");
+        }
+
+        var layout = Read(request.DrawingPath, cancellationToken);
+        var draft = BuildPlanner.Plan(layout, ruleList, request.OriginXMm, request.OriginYMm);
+        if (draft.Items.Count == 0)
+        {
+            throw new DomainException("No block or layer on this drawing matches a rule. " + string.Join(" ", draft.Notes.Take(5)));
+        }
+
+        string hash;
+        await using (var stream = File.OpenRead(request.DrawingPath))
+        {
+            hash = Convert.ToHexStringLower(await SHA256.HashDataAsync(stream, cancellationToken).ConfigureAwait(false));
+        }
+
+        var now = clock.GetUtcNow();
+        var plan = BuildPlan.Create(request.ProjectId, model.Id, layout.SourceName, hash, request.LevelName, request.OriginXMm, request.OriginYMm, draft.Items, currentUser.Name, now);
+        plans.Add(plan);
+        var summary = $"Build plan from {layout.SourceName} for '{model.Title}', level {plan.LevelName}: {Count(plan)}.";
+        Audit(request.ProjectId, now, "build.plan-created", plan.Id.Value, summary);
+        await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return new CreatePlanOutcome(plan.Id, summary, draft.Notes);
+    }
+
+    public async Task<IReadOnlyList<BuildPlanView>> ListPlansAsync(ProjectId projectId, CancellationToken cancellationToken)
+    {
+        var list = await plans.ListByProjectAsync(projectId, cancellationToken).ConfigureAwait(false);
+        var modelTitles = (await models.ListByProjectAsync(projectId, cancellationToken).ConfigureAwait(false)).ToDictionary(m => m.Id, m => m.Title);
+        return [.. list.OrderByDescending(p => p.CreatedAtUtc).Select(p => new BuildPlanView(
+            p.Id, p.DrawingName, modelTitles.GetValueOrDefault(p.RevitModelId, "?"), p.LevelName, p.Status, Count(p),
+            p.CreatedBy, p.CreatedAtUtc, p.ApprovedBy, p.ResultMessage))];
+    }
+
+    public async Task<IReadOnlyList<BuildItemView>> ListItemsAsync(BuildPlanId planId, CancellationToken cancellationToken)
+    {
+        var plan = await plans.FindAsync(planId, cancellationToken).ConfigureAwait(false) ?? throw NotFoundException.For("Build plan", planId);
+        return [.. plan.Items.OrderBy(i => i.Sequence).Select(BuildItemView.From)];
+    }
+
+    public async Task<string> ApproveAsync(BuildPlanId planId, CancellationToken cancellationToken)
+    {
+        var plan = await LoadAsync(planId, cancellationToken).ConfigureAwait(false);
+        var now = clock.GetUtcNow();
+        plan.Approve(currentUser.Name, now);
+        var summary = $"Approved build plan from {plan.DrawingName}: {Count(plan)}.";
+        Audit(plan.ProjectId, now, "build.plan-approved", plan.Id.Value, summary);
+        await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return summary;
+    }
+
+    public async Task<string> DiscardAsync(BuildPlanId planId, CancellationToken cancellationToken)
+    {
+        var plan = await LoadAsync(planId, cancellationToken).ConfigureAwait(false);
+        plan.Discard();
+        var summary = $"Discarded build plan from {plan.DrawingName}.";
+        Audit(plan.ProjectId, clock.GetUtcNow(), "build.plan-discarded", plan.Id.Value, summary);
+        await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return summary;
+    }
+
+    public async Task<string> SendAsync(BuildPlanId planId, CancellationToken cancellationToken)
+    {
+        var plan = await LoadAsync(planId, cancellationToken).ConfigureAwait(false);
+        var model = await models.FindAsync(plan.RevitModelId, cancellationToken).ConfigureAwait(false) ?? throw NotFoundException.For("Revit model", plan.RevitModelId);
+        var now = clock.GetUtcNow();
+        var package = new BuildPackage(
+            new ContractHeader(BuildContractTypes.BuildPackage, RevitContractTypes.Version, Guid.NewGuid(), plan.ProjectId.Value, now),
+            new RevitModelIdentity(model.DocumentCreationGuid, model.Title, model.PathName, model.IsWorkshared, model.LatestVersionGuid, model.LatestNumberOfSaves),
+            plan.LevelName,
+            [.. plan.Items.OrderBy(i => i.Sequence).Select(i => new BuildItemSpec(
+                i.ItemId, (BuildItemKind)(int)i.Kind, i.Tag, i.FamilyName, i.TypeName, i.SystemTypeName,
+                i.X, i.Y, i.X2, i.Y2, i.OffsetMm, i.RotationDegrees, i.WidthMm, i.HeightMm, i.DiameterMm))]);
+        plan.MarkSent(package.Header.PackageId, now);
+        exchange.Send(RevitExchangeFolder.FileName(package.Header.ContractType, package.Header.PackageId), JsonSerializer.Serialize(package, ContractJson.Options));
+        var summary = $"Sent build plan from {plan.DrawingName} to '{model.Title}': {Count(plan)}. Revit builds it when the model is open and Revit is idle; then press Receive.";
+        Audit(plan.ProjectId, now, "build.plan-sent", plan.Id.Value, summary);
+        await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return summary;
+    }
+
+    internal static string Count(BuildPlan plan)
+    {
+        var equipment = plan.Items.Count(i => i.Kind == BuildElementKind.Equipment);
+        var terminals = plan.Items.Count(i => i.Kind == BuildElementKind.AirTerminal);
+        var ducts = plan.Items.Where(i => i.Kind == BuildElementKind.Duct).ToList();
+        var metres = ducts.Sum(d => d.LengthMm ?? 0) / 1000;
+        return string.Create(CultureInfo.InvariantCulture, $"{equipment} equipment, {terminals} air terminal(s), {ducts.Count} duct(s) ({metres:0.#} m)");
+    }
+
+    private CadLayout Read(string path, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            throw new InputFileException("Choose a DWG or DXF drawing.");
+        }
+
+        var extension = Path.GetExtension(path).ToLowerInvariant();
+        var reader = readers.FirstOrDefault(r => r.FileExtensions.Contains(extension, StringComparer.Ordinal))
+            ?? throw new InputFileException($"'{extension}' drawings cannot be read. Use DWG or DXF.");
+        try
+        {
+            return reader.Read(path, cancellationToken);
+        }
+        catch (CadReadException ex)
+        {
+            throw new InputFileException(ex.Message, ex);
+        }
+    }
+
+    private async Task<BuildPlan> LoadAsync(BuildPlanId planId, CancellationToken cancellationToken)
+    {
+        var plan = await plans.FindAsync(planId, cancellationToken).ConfigureAwait(false) ?? throw NotFoundException.For("Build plan", planId);
+        await RequireActiveProjectAsync(plan.ProjectId, cancellationToken).ConfigureAwait(false);
+        return plan;
+    }
+
+    private async Task RequireActiveProjectAsync(ProjectId projectId, CancellationToken cancellationToken)
+    {
+        var project = await projects.FindAsync(projectId, cancellationToken).ConfigureAwait(false) ?? throw NotFoundException.For("Project", projectId);
+        project.EnsureActive();
+    }
+
+    private void Audit(ProjectId projectId, DateTimeOffset at, string action, Guid subjectId, string summary) =>
+        auditLog.Record(AuditEvent.Record(projectId, at, currentUser.Name, action, "build", subjectId, summary.Length > 2000 ? summary[..2000] : summary));
+}

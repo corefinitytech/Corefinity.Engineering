@@ -59,11 +59,11 @@ public class DependencyRuleTests
         Assert.Empty(ProjectGraph.Get(project).PackageReferences);
     }
 
-    /// <summary>Document adapters may use format libraries, and only those that are approved (D-023).</summary>
+    /// <summary>Document adapters may use format libraries, and only those that are approved (D-023, D-030).</summary>
     [Fact]
     public void DocumentProcessing_UsesOnlyApprovedFormatLibraries()
     {
-        string[] approved = ["DocumentFormat.OpenXml"];
+        string[] approved = ["DocumentFormat.OpenXml", "ACadSharp"];
 
         Assert.All(ProjectGraph.Get(DocumentProcessing).PackageReferences, p => Assert.Contains(p, approved));
     }

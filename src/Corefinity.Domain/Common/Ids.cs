@@ -236,3 +236,42 @@ public readonly record struct ReviewMarkId : IStronglyTypedId<ReviewMarkId>
 
     public override string ToString() => Value.ToString();
 }
+
+public readonly record struct BuildRuleId : IStronglyTypedId<BuildRuleId>
+{
+    public BuildRuleId(Guid value) => Value = StronglyTypedId.Require(value, nameof(BuildRuleId));
+
+    public Guid Value { get; }
+
+    public static BuildRuleId New() => new(StronglyTypedId.NewValue());
+
+    public static BuildRuleId From(Guid value) => new(value);
+
+    public override string ToString() => Value.ToString();
+}
+
+public readonly record struct BuildPlanId : IStronglyTypedId<BuildPlanId>
+{
+    public BuildPlanId(Guid value) => Value = StronglyTypedId.Require(value, nameof(BuildPlanId));
+
+    public Guid Value { get; }
+
+    public static BuildPlanId New() => new(StronglyTypedId.NewValue());
+
+    public static BuildPlanId From(Guid value) => new(value);
+
+    public override string ToString() => Value.ToString();
+}
+
+public readonly record struct ModelCatalogRecordId : IStronglyTypedId<ModelCatalogRecordId>
+{
+    public ModelCatalogRecordId(Guid value) => Value = StronglyTypedId.Require(value, nameof(ModelCatalogRecordId));
+
+    public Guid Value { get; }
+
+    public static ModelCatalogRecordId New() => new(StronglyTypedId.NewValue());
+
+    public static ModelCatalogRecordId From(Guid value) => new(value);
+
+    public override string ToString() => Value.ToString();
+}

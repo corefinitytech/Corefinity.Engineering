@@ -3,6 +3,7 @@ using Corefinity.Domain.Common;
 using Corefinity.Domain.Conflicts;
 using Corefinity.Domain.Documents;
 using Corefinity.Domain.EngineeringEntities;
+using Corefinity.Domain.HvacBuild;
 using Corefinity.Domain.Models;
 using Corefinity.Domain.Observations;
 using Corefinity.Domain.Operations;
@@ -197,3 +198,41 @@ public interface IExecutionRecordRepository
 
     Task<IReadOnlyList<ExecutionRecord>> ListByProjectAsync(ProjectId projectId, CancellationToken cancellationToken);
 }
+
+public interface IBuildRuleRepository
+{
+    void Add(BuildRule rule);
+
+    void Remove(BuildRule rule);
+
+    /// <summary>Tracked.</summary>
+    Task<BuildRule?> FindAsync(BuildRuleId id, CancellationToken cancellationToken);
+
+    /// <summary>Tracked.</summary>
+    Task<IReadOnlyList<BuildRule>> ListByProjectAsync(ProjectId projectId, CancellationToken cancellationToken);
+}
+
+public interface IBuildPlanRepository
+{
+    void Add(BuildPlan plan);
+
+    /// <summary>Tracked, with items.</summary>
+    Task<BuildPlan?> FindAsync(BuildPlanId id, CancellationToken cancellationToken);
+
+    /// <summary>Tracked, with items.</summary>
+    Task<BuildPlan?> FindByPackageAsync(ProjectId projectId, Guid packageId, CancellationToken cancellationToken);
+
+    /// <summary>Not tracked, without items.</summary>
+    Task<IReadOnlyList<BuildPlan>> ListByProjectAsync(ProjectId projectId, CancellationToken cancellationToken);
+}
+
+public interface IModelCatalogRepository
+{
+    void Add(ModelCatalogRecord record);
+
+    Task<bool> PackageExistsAsync(ProjectId projectId, Guid packageId, CancellationToken cancellationToken);
+
+    /// <summary>The most recently captured catalog of a model; not tracked.</summary>
+    Task<ModelCatalogRecord?> LatestAsync(RevitModelId modelId, CancellationToken cancellationToken);
+}
+

@@ -9,6 +9,8 @@
     <!-- PrivateAssets=compile: consumers get the runtime DLLs but never see OpenXml types, so its root
          "DocumentFormat" namespace cannot clash with Corefinity.Domain.Documents.DocumentFormat. -->
     <PackageReference Include="DocumentFormat.OpenXml" PrivateAssets="compile" />
+    <!-- ACadSharp (MIT): reads DWG and DXF as data for the HVAC builder. D-030. -->
+    <PackageReference Include="ACadSharp" PrivateAssets="compile" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Corefinity.DocumentProcessing.Tests" />

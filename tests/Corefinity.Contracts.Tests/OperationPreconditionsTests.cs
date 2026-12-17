@@ -82,6 +82,10 @@ public class OperationPreconditionsTests
     [InlineData(RevitContractTypes.OperationPackage)]
     [InlineData(RevitContractTypes.ExecutionResult)]
     [InlineData(RevitContractTypes.ShowElementsRequest)]
+    [InlineData(BuildContractTypes.BuildPackage)]
+    [InlineData(BuildContractTypes.BuildResult)]
+    [InlineData(BuildContractTypes.CatalogRequest)]
+    [InlineData(BuildContractTypes.ModelCatalog)]
     public void EverySchema_IsEmbedded(string contractType) =>
         Assert.Contains($"\"const\": \"{contractType}\"", RevitContractSchemas.Get(contractType), StringComparison.Ordinal);
 }
