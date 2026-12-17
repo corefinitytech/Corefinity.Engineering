@@ -315,6 +315,9 @@ air terminals and route ducts, milestone by milestone, with Autodesk default fam
   family's connectors). Each route is its own transaction inside the build's transaction group (Revit reports some
   route errors only when a transaction ends), so a route Revit rejects is rolled back alone and reported; the build
   stays and Undo still removes everything.
+- **Connections run one per transaction:** after the elements and duct fittings are committed, each terminal and
+  equipment connection is its own transaction in the build's transaction group, because Revit reports some
+  connection errors only when a transaction ends. A terminal under a duct run (not at its end) joins it with a tee.
 - Not done yet: sizing from airflow, and pipes.
 
 ---

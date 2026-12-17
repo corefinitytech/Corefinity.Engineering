@@ -80,8 +80,8 @@ whose `CreationGUID` matches the package; otherwise they are rejected, not queue
 |---|---|
 | `CatalogReader` | Levels, family symbols of `OST_MechanicalEquipment` and `OST_DuctTerminal` with placement type, `DuctType` (with shape) and `MechanicalSystemType`. No transaction. |
 | `BuildExecutor` | Checks every item, then one transaction: `NewFamilyInstance` (level-based: point + level, elevation set; work-plane-based: on a new reference plane at the height), `RotateElement`, Mark; `Duct.Create` with size and offset. Sub-transaction per item. Read back after commit. |
-| `TerminalConnector` | For each placed air terminal with a free duct connector, finds an open duct end of the same system within 50 mm in plan above it, creates a vertical drop of the same duct type and size, connects it to the terminal and joins it to the duct end with an elbow. |
-| `EquipmentConnector` | After the elements are committed: for each free duct connector of a placed unit, the nearest open duct end of the same system within 3 m, reached with a stub, a riser and a last leg (orthogonal when there is room for two elbows, otherwise straight at an angle into the duct end), joined by elbows. One transaction per route, all inside the build's `TransactionGroup`; a rejected route is rolled back alone and reported. |
+| `TerminalConnector` | For each placed air terminal with a free duct connector, finds an open duct end of the same system within 50 mm in plan above it, creates a vertical drop of the same duct type and size, connects it to the terminal and joins it to the duct end with an elbow. When a duct runs straight over the terminal instead (away from its ends), the duct is split there (`MechanicalUtils.BreakCurve`) and the drop joins the halves with a tee. After the elements are committed, one transaction per terminal inside the build's `TransactionGroup`. |
+| `EquipmentConnector` | After the elements are committed: for each free duct connector of a placed unit, the nearest open duct end of the same system within 3 m, reached with a stub, a riser and a last leg (orthogonal when there is room for two elbows, otherwise straight at an angle into the duct end), joined by elbows. Connectors the family leaves unclassified may join any system; the connector nearest an open end goes first and an end is used once, so a unit with an inlet and an outlet of one system is joined by the one the duct is drawn to. One transaction per route, all inside the build's `TransactionGroup`; a rejected route is rolled back alone and reported. |
 | `DuctJoiner` | Groups open duct ends within 5 mm and asks for elbow/union, tee or cross fittings (`NewElbowFitting`, `NewTeeFitting`, `NewCrossFitting`) from the duct type's routing preferences. |
 
 Build packages apply only to the open document whose `CreationGUID` matches; catalog requests read the active one.
@@ -135,6 +135,12 @@ The add-in logs to `%LOCALAPPDATA%\Corefinity\Engineering\Logs\revit-addin-*.log
   29 of 29, 9 of 11 terminals, and both AHU-01 connectors connected (supply riser from the top into the supply main,
   return stub, riser and angled leg into the return duct), no warnings. The HRU has no duct drawn to it and stays
   unconnected.
+- Every element connected (2026-12-18, same template): the sample drawing now also has ducts to both FCUs and the
+  HRU and one more diffuser and grille. Completed, 36 of 36 on L1, 6 junctions joined with fittings, 13 of 13 air
+  terminals connected (two return grilles under the return run by tees), 6 equipment connections (AHU-01 and HRU-01
+  supply and return, FCU-01 and FCU-02 inlets), no warnings. This run also found that units rotated in the plan
+  (the FCUs at 90 degrees) had been placed about 30 m away, rotated about a stale location; they are now rotated
+  about the requested insertion point. Earlier builds that reported the FCUs as built had them in the wrong place.
 
 ## Manual test in Revit
 

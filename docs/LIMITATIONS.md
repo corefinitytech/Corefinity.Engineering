@@ -25,7 +25,7 @@ Milestone 8:
 - Inputs: CSV, XLSX and DOCX for engineering data (D-023); DWG/DXF plans for the HVAC builder only (D-030). No PDF,
   IFC or images.
 - HVAC builder: families must already be loaded in the model; terminals are connected to ducts only where a drawn
-  duct ends right above them; equipment is connected only to an open duct end of its system within 3 m, by a simple
+  duct ends right above them or runs straight over them; equipment is connected only to an open duct end of its system within 3 m, by a simple
   stub, riser and last leg (no clash avoidance, no transitions between sizes); duct sizes come from the rule, not from airflow;
   plan-view geometry only (one level, a single height per rule); drawing curves (arcs, bulges) are read as straight
   segments.
