@@ -210,7 +210,18 @@ internal sealed class ExchangeProcessor(string root)
         }
         else
         {
-            outcome = BuildExecutor.Execute(document, package);
+            try
+            {
+                outcome = BuildExecutor.Execute(document, package);
+            }
+            catch (Exception ex) when (ex is Autodesk.Revit.Exceptions.ApplicationException or InvalidOperationException)
+            {
+                // The build runs in a transaction group; leaving it without assimilating rolls everything back.
+                AddinLog.Error("Build stopped.", ex);
+                var message = $"The build stopped and was rolled back; the model was not changed. {ex.Message}";
+                outcome = (PackageOutcome.Failed, message, [.. package.Items.Select(i => new BuildItemResult(i.ItemId, false, null, message))]);
+            }
+
             observedModel = ModelIdentityReader.Read(document);
         }
 

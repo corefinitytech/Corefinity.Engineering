@@ -307,7 +307,14 @@ air terminals and route ducts, milestone by milestone, with Autodesk default fam
   within 50 mm in plan above a terminal's free duct connector, a vertical drop of the duct's type and size is created
   and joined with an elbow. The duct must be at least its size + 50 mm above the connector, or the terminal is left
   unconnected with that reason. Terminals with no duct end above them are reported, not guessed.
-- Not done yet: connecting equipment to ducts, sizing from airflow, and pipes.
+- **Equipment is connected only by a simple orthogonal route:** for each free duct connector of a unit, the nearest
+  open duct end of the same system within 3 m is reached with at most three straight pieces of that duct's type and
+  size plus elbows. Each route is its own transaction inside the build's transaction group (Revit reports some route
+  errors only when a transaction ends), so a route Revit rejects is rolled back alone and reported; the build stays
+  and Undo still removes everything. In the first Revit test (AHU from the Metric template, sample drawing) both
+  routes were refused: the drawn duct ends were 120 mm and 500 mm off the unit's connectors, too little room for
+  elbows. Real drawings may need ducts drawn to the connector, or a later router.
+- Not done yet: sizing from airflow, and pipes.
 
 ---
 

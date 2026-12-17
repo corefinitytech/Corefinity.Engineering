@@ -11,8 +11,9 @@ namespace Corefinity.Revit.Addin.Building;
 /// with at most three straight pieces of the duct's own type and size, joined by elbows:
 /// out of the connector (a short stub when it faces sideways), up or down to the duct's height, across to the duct's
 /// axis, and along the axis into the duct end. Only orthogonal routes are made; a unit whose connector or duct end
-/// does not allow one is reported and left unconnected. Each connection is its own sub-transaction.
-/// API thread only, inside an open transaction.
+/// does not allow one is reported and left unconnected. Each connection is its own transaction, because Revit reports
+/// some route errors only when a transaction ends; a rejected route is rolled back alone.
+/// API thread only, outside a transaction (inside the build's transaction group).
 /// </summary>
 internal static class EquipmentConnector
 {
@@ -31,17 +32,19 @@ internal static class EquipmentConnector
             return string.Empty;
         }
 
-        var ends = ductIds.Select(document.GetElement).OfType<Duct>()
-            .SelectMany(d => d.ConnectorManager.Connectors.Cast<Connector>().Where(c => c.ConnectorType == ConnectorType.End && !c.IsConnected))
-            .ToList();
         int connected = 0, refused = 0;
         var reasons = new List<string>();
-        foreach (var unit in equipmentIds.Select(document.GetElement).OfType<FamilyInstance>())
+        foreach (var unitId in equipmentIds)
         {
-            var connectors = unit.MEPModel?.ConnectorManager?.Connectors.Cast<Connector>()
-                .Where(c => c.Domain == Domain.DomainHvac && !c.IsConnected).ToList() ?? [];
-            foreach (var connector in connectors)
+            // Connector objects do not survive a transaction that was rolled back, so both sides are read afresh for
+            // every connection; a connector already tried is skipped by its id.
+            var tried = new HashSet<int>();
+            while (document.GetElement(unitId) is FamilyInstance unit
+                && unit.MEPModel?.ConnectorManager?.Connectors.Cast<Connector>()
+                    .FirstOrDefault(c => c.Domain == Domain.DomainHvac && !c.IsConnected && !tried.Contains(c.Id)) is { } connector)
             {
+                tried.Add(connector.Id);
+                var ends = OpenEnds(document, ductIds);
                 var end = ends
                     .Where(e => PlanDistance(e.Origin, connector.Origin) <= MaxPlanDistance && SameSystem(connector, e))
                     .OrderBy(e => PlanDistance(e.Origin, connector.Origin))
@@ -52,7 +55,9 @@ internal static class EquipmentConnector
                 }
 
                 AddinLog.Info($"Routing {Mark(unit)} {connector.DuctSystemType} connector at {Describe(connector.Origin)} facing {Describe(connector.CoordinateSystem.BasisZ)} to duct end at {Describe(end.Origin)}.");
-                var route = Route(connector, end, out var why);
+                var duct = (Duct)end.Owner;
+                var size = duct.DuctType.Shape == ConnectorProfileType.Round ? duct.Diameter : Math.Max(duct.Width, duct.Height);
+                var route = Route(connector, end, Math.Max(Stub, size * 1.5), out var why);
                 if (route is null)
                 {
                     refused++;
@@ -60,26 +65,45 @@ internal static class EquipmentConnector
                     continue;
                 }
 
-                using var sub = new SubTransaction(document);
-                sub.Start();
+                var failures = new Operations.OperationExecutor.FailureCollector();
+                using var transaction = new Transaction(document, $"Corefinity: connect {Mark(unit)}");
+                var options = transaction.GetFailureHandlingOptions();
+                options.SetFailuresPreprocessor(failures);
+                options.SetClearAfterRollback(true);
+                transaction.SetFailureHandlingOptions(options);
+                transaction.Start();
+                string? error = null;
                 try
                 {
-                    Build(document, level, (Duct)end.Owner, connector, end, route);
-                    sub.Commit();
-                    ends.Remove(end);
-                    connected++;
+                    Build(document, level, duct, connector, end, route);
                 }
                 catch (Autodesk.Revit.Exceptions.ApplicationException ex)
                 {
-                    sub.RollBack();
-                    refused++;
-                    reasons.Add($"{Mark(unit)}: {ex.Message}");
+                    error = ex.Message;
                 }
                 catch (InvalidOperationException ex)
                 {
-                    sub.RollBack();
+                    error = ex.Message;
+                }
+
+                if (error is not null)
+                {
+                    transaction.RollBack();
+                }
+                else if (transaction.Commit() != TransactionStatus.Committed)
+                {
+                    error = failures.Messages.Count > 0 ? string.Join(" ", failures.Messages.Distinct(StringComparer.Ordinal).Take(2)) : "Revit rolled the route back";
+                }
+
+                if (error is null)
+                {
+                    connected++;
+                }
+                else
+                {
                     refused++;
-                    reasons.Add($"{Mark(unit)}: {ex.Message}");
+                    reasons.Add($"{Mark(unit)}: {error}");
+                    AddinLog.Warning($"Route from {Mark(unit)} not made: {error}");
                 }
             }
         }
@@ -98,8 +122,13 @@ internal static class EquipmentConnector
         return note + ".";
     }
 
+    private static List<Connector> OpenEnds(Document document, IReadOnlyList<ElementId> ductIds) =>
+        ductIds.Select(document.GetElement).OfType<Duct>()
+            .SelectMany(d => d.ConnectorManager.Connectors.Cast<Connector>().Where(c => c.ConnectorType == ConnectorType.End && !c.IsConnected))
+            .ToList();
+
     /// <summary>The corner points from the connector to the duct end, or null with the reason.</summary>
-    private static List<XYZ>? Route(Connector connector, Connector end, out string why)
+    private static List<XYZ>? Route(Connector connector, Connector end, double stub, out string why)
     {
         why = string.Empty;
         var axis = end.CoordinateSystem.BasisZ; // points out of the duct
@@ -114,7 +143,7 @@ internal static class EquipmentConnector
         var current = connector.Origin;
         if (Math.Abs(facing.Z) < 1e-3)
         {
-            current += facing * Stub;
+            current += facing * stub;
             points.Add(current);
         }
         else if (Math.Abs(Math.Abs(facing.Z) - 1) > 1e-3)

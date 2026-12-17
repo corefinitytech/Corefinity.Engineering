@@ -25,7 +25,8 @@ Milestone 8:
 - Inputs: CSV, XLSX and DOCX for engineering data (D-023); DWG/DXF plans for the HVAC builder only (D-030). No PDF,
   IFC or images.
 - HVAC builder: families must already be loaded in the model; terminals are connected to ducts only where a drawn
-  duct ends right above them, and equipment is not connected; duct sizes come from the rule, not from airflow;
+  duct ends right above them; equipment is connected only by a simple orthogonal route and, in the one test so
+  far, was not connected (the drawn ducts did not line up with the unit's connectors); duct sizes come from the rule, not from airflow;
   plan-view geometry only (one level, a single height per rule); drawing curves (arcs, bulges) are read as straight
   segments.
 - The AI step is manual: the app exports a request and imports a validated answer; it calls no AI service (D-024).

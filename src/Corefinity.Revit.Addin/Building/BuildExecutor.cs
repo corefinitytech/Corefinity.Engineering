@@ -119,12 +119,16 @@ internal static class BuildExecutor
                 [.. package.Items.Select(i => new BuildItemResult(i.ItemId, false, null, Truncate(byId.TryGetValue(i.ItemId, out var reason) ? reason : "Not attempted: another item failed its check.", 2000)))]);
         }
 
-        // 2. One transaction.
+        // 2. One transaction for the elements, then one per equipment connection, grouped so Undo removes the build.
+        using var group = new TransactionGroup(document, TransactionName);
+        group.Start();
         var failures = new OperationExecutor.FailureCollector();
         var created = new Dictionary<Guid, ElementId>();
         var itemErrors = new Dictionary<Guid, string>();
         var fittingNote = string.Empty;
-        using (var transaction = new Transaction(document, TransactionName))
+        List<ElementId> equipmentIds;
+        List<ElementId> ductIds;
+        using (var transaction = new Transaction(document, "Corefinity: build elements"))
         {
             var options = transaction.GetFailureHandlingOptions();
             options.SetFailuresPreprocessor(failures);
@@ -170,14 +174,13 @@ internal static class BuildExecutor
             }
 
             document.Regenerate();
-            var ductIds = plans.Where(p => p.DuctType is not null && created.ContainsKey(p.Item.ItemId)).Select(p => created[p.Item.ItemId]).ToList();
+            ductIds = plans.Where(p => p.DuctType is not null && created.ContainsKey(p.Item.ItemId)).Select(p => created[p.Item.ItemId]).ToList();
             fittingNote = DuctJoiner.Join(document, ductIds, JoinTolerance);
             document.Regenerate();
             var terminalIds = plans.Where(p => p.Item.Kind == BuildItemKind.AirTerminal && created.ContainsKey(p.Item.ItemId)).Select(p => created[p.Item.ItemId]).ToList();
             fittingNote += TerminalConnector.Connect(document, level, terminalIds, ductIds, ConnectTolerance);
             document.Regenerate();
-            var equipmentIds = plans.Where(p => p.Item.Kind == BuildItemKind.Equipment && created.ContainsKey(p.Item.ItemId)).Select(p => created[p.Item.ItemId]).ToList();
-            fittingNote += EquipmentConnector.Connect(document, level, equipmentIds, ductIds);
+            equipmentIds = plans.Where(p => p.Item.Kind == BuildItemKind.Equipment && created.ContainsKey(p.Item.ItemId)).Select(p => created[p.Item.ItemId]).ToList();
 
             var status = transaction.Commit();
             if (status != TransactionStatus.Committed)
@@ -186,6 +189,20 @@ internal static class BuildExecutor
                 return Fail(package, $"The transaction ended as {status}; the model was not changed.{detail}");
             }
         }
+
+        // An equipment route Revit rejects only when its own transaction ends, so each one is separate and the build
+        // above stays whatever happens to them.
+        try
+        {
+            fittingNote += EquipmentConnector.Connect(document, level, equipmentIds, ductIds);
+        }
+        catch (Autodesk.Revit.Exceptions.ApplicationException ex)
+        {
+            AddinLog.Error("Connecting equipment stopped.", ex);
+            fittingNote += $" Connecting equipment stopped: {ex.Message}";
+        }
+
+        group.Assimilate();
 
         // 3. Read back.
         var results = new List<BuildItemResult>();

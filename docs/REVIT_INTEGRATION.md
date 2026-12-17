@@ -81,6 +81,7 @@ whose `CreationGUID` matches the package; otherwise they are rejected, not queue
 | `CatalogReader` | Levels, family symbols of `OST_MechanicalEquipment` and `OST_DuctTerminal` with placement type, `DuctType` (with shape) and `MechanicalSystemType`. No transaction. |
 | `BuildExecutor` | Checks every item, then one transaction: `NewFamilyInstance` (level-based: point + level, elevation set; work-plane-based: on a new reference plane at the height), `RotateElement`, Mark; `Duct.Create` with size and offset. Sub-transaction per item. Read back after commit. |
 | `TerminalConnector` | For each placed air terminal with a free duct connector, finds an open duct end of the same system within 50 mm in plan above it, creates a vertical drop of the same duct type and size, connects it to the terminal and joins it to the duct end with an elbow. |
+| `EquipmentConnector` | After the elements are committed: for each free duct connector of a placed unit, the nearest open duct end of the same system within 3 m, reached with up to three straight pieces and elbows. One transaction per route, all inside the build's `TransactionGroup`; a rejected route is rolled back alone and reported. |
 | `DuctJoiner` | Groups open duct ends within 5 mm and asks for elbow/union, tee or cross fittings (`NewElbowFitting`, `NewTeeFitting`, `NewCrossFitting`) from the duct type's routing preferences. |
 
 Build packages apply only to the open document whose `CreationGUID` matches; catalog requests read the active one.
@@ -125,6 +126,11 @@ The add-in logs to `%LOCALAPPDATA%\Corefinity\Engineering\Logs\revit-addin-*.log
   stand-in, diffusers and grilles → M_Supply/M_Return Diffuser at 2700 mm, ducts → rectangular "Radius Elbows / Tees"
   400x300 at 3400 mm and 300x250 at 3500 mm. Completed, 29 of 29 on L1, 5 junctions joined with fittings, 9 of 11
   terminals connected, no Revit warnings.
+- With equipment routing (2026-12-18), same template and drawing: Completed, 29 of 29, 9 of 11 terminals connected,
+  0 equipment connections. AHU-01's two routes were refused and rolled back on their own ("a piece of the route is
+  shorter than 600 mm, too short for its elbows" and Revit's "the duct/pipe has been modified to be in the opposite
+  direction"), and the rest of the build stayed. Two earlier tries found bugs that rolled the whole build back
+  (model unchanged); both are fixed, and an add-in exception now always returns a Failed result instead of none.
 
 ## Manual test in Revit
 
