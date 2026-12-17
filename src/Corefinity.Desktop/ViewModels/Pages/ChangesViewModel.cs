@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
 using Corefinity.Application.EngineeringData;
+using Corefinity.Application.Integrations;
 using Corefinity.Desktop.Services;
 
 namespace Corefinity.Desktop.ViewModels.Pages;
@@ -92,11 +93,29 @@ public sealed partial class ChangesViewModel(UseCaseRunner runner, ProjectContex
         }
 
         var change = row.Change;
+        var marking = !change.IsMarked;
         var outcome = await Runner.RunAsync<IChangeReviewService, ReviewOutcome>(
-            (s, ct) => s.SetMarkAsync(project.Id, change.Tag, change.AttributeKey, !change.IsMarked, row.Reason, ct)).ConfigureAwait(true);
+            (s, ct) => s.SetMarkAsync(project.Id, change.Tag, change.AttributeKey, marking, row.Reason, ct)).ConfigureAwait(true);
+        var shown = marking ? " " + await ShowAsync(project.Id, change).ConfigureAwait(true) : string.Empty;
         await ReloadAsync().ConfigureAwait(true);
-        StatusMessage = outcome.Summary;
+        StatusMessage = outcome.Summary + shown;
     });
+
+    /// <summary>Selects and zooms to the change's element in Revit (owner's request: Mark takes you to the component).</summary>
+    [RelayCommand]
+    private Task ShowInRevitAsync(ChangeRowViewModel? row) => ExecuteAsync(async () =>
+    {
+        if (row is null || ProjectContext.Current is not { } project)
+        {
+            return;
+        }
+
+        StatusMessage = await ShowAsync(project.Id, row.Change).ConfigureAwait(true);
+    });
+
+    private Task<string> ShowAsync(Corefinity.Domain.Common.ProjectId projectId, ChangeView change) =>
+        Runner.RunAsync<IRevitIntegrationService, string>(
+            (s, ct) => s.ShowInRevitAsync(projectId, change.Tag, $"{change.Tag} {change.AttributeKey}", ct));
 
     private async Task ReloadAsync()
     {

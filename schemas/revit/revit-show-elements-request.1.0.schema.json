@@ -1,0 +1,122 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:corefinity:schema:revit-show-elements-request:1.0",
+  "title": "Corefinity Revit show elements request 1.0",
+  "description": "Desktop to Revit: select these elements of the target model and zoom to them. Read-only in Revit; ignored unless the target model is the active document.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "header",
+    "targetModel",
+    "label",
+    "elementUniqueIds"
+  ],
+  "properties": {
+    "header": {
+      "$ref": "#/$defs/header"
+    },
+    "targetModel": {
+      "$ref": "#/$defs/model"
+    },
+    "label": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300,
+      "description": "What the person marked, for example 'AHU-01 airflow'."
+    },
+    "elementUniqueIds": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 100,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 100
+      }
+    }
+  },
+  "$defs": {
+    "header": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contractType",
+        "schemaVersion",
+        "packageId",
+        "projectId",
+        "createdAtUtc"
+      ],
+      "properties": {
+        "contractType": {
+          "const": "corefinity.revit-show-elements-request"
+        },
+        "schemaVersion": {
+          "type": "string",
+          "pattern": "^1\\.0$"
+        },
+        "packageId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "projectId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "createdAtUtc": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "(Z|[+-]00:00)$"
+        }
+      }
+    },
+    "model": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "documentCreationGuid",
+        "title",
+        "pathName",
+        "isWorkshared",
+        "versionGuid",
+        "numberOfSaves"
+      ],
+      "properties": {
+        "documentCreationGuid": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Revit Document.CreationGUID."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 260
+        },
+        "pathName": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 1024
+        },
+        "isWorkshared": {
+          "type": "boolean"
+        },
+        "versionGuid": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "numberOfSaves": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        }
+      }
+    }
+  }
+}

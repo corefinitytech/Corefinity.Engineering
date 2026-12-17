@@ -43,6 +43,12 @@ public interface IRevitIntegrationService
     Task<string> LinkSuggestedAsync(RevitModelId modelId, CancellationToken cancellationToken);
 
     Task<string> UnlinkAsync(ModelReferenceId referenceId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Asks Revit to select and zoom to the element(s) of this tag: the linked element if the tag is linked, otherwise
+    /// elements of the latest snapshots whose Mark is the tag. Read-only in Revit. Returns what was requested.
+    /// </summary>
+    Task<string> ShowInRevitAsync(ProjectId projectId, string tag, string label, CancellationToken cancellationToken);
 }
 
 internal sealed partial class RevitIntegrationService(
@@ -232,6 +238,74 @@ internal sealed partial class RevitIntegrationService(
         auditLog.Record(AuditEvent.Record(reference.ProjectId, now, currentUser.Name, "revit.element-unlinked", "model-reference", reference.Id.Value, line));
         await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return line;
+    }
+
+    public async Task<string> ShowInRevitAsync(ProjectId projectId, string tag, string label, CancellationToken cancellationToken)
+    {
+        await RequireActiveProjectAsync(projectId, cancellationToken).ConfigureAwait(false);
+        var entityTag = EntityTag.Create(tag);
+        var modelList = await models.ListByProjectAsync(projectId, cancellationToken).ConfigureAwait(false);
+        if (modelList.Count == 0)
+        {
+            return $"{entityTag} cannot be shown in Revit: no Revit model is registered yet. Request a snapshot on the Revit Model page.";
+        }
+
+        var targets = new Dictionary<RevitModelId, List<string>>();
+        var entity = await entities.FindByTagAsync(projectId, entityTag.Normalized, cancellationToken).ConfigureAwait(false);
+        if (entity is not null)
+        {
+            foreach (var reference in (await references.ListByProjectAsync(projectId, cancellationToken).ConfigureAwait(false))
+                         .Where(r => r.IsLinked && r.EngineeringEntityId == entity.Id))
+            {
+                Add(reference.RevitModelId, reference.ElementUniqueId);
+            }
+        }
+
+        if (targets.Count == 0)
+        {
+            foreach (var model in modelList.Where(m => m.LatestSnapshotId is not null))
+            {
+                var snapshot = await snapshots.GetAsync(model.LatestSnapshotId!.Value, cancellationToken).ConfigureAwait(false);
+                foreach (var element in snapshot?.Elements.Where(e => e.NormalizedMark == entityTag.Normalized) ?? [])
+                {
+                    Add(model.Id, element.UniqueId);
+                }
+            }
+        }
+
+        if (targets.Count == 0)
+        {
+            return $"{entityTag} is not linked to a Revit element, and no element in the latest snapshot has Mark '{entityTag}'.";
+        }
+
+        var now = clock.GetUtcNow();
+        var lines = new List<string>();
+        foreach (var (modelId, uniqueIds) in targets)
+        {
+            var model = modelList.First(m => m.Id == modelId);
+            var request = new ShowElementsRequest(
+                new ContractHeader(RevitContractTypes.ShowElementsRequest, RevitContractTypes.Version, Guid.NewGuid(), projectId.Value, now),
+                new RevitModelIdentity(model.DocumentCreationGuid, model.Title, model.PathName, model.IsWorkshared, model.LatestVersionGuid, model.LatestNumberOfSaves),
+                string.IsNullOrWhiteSpace(label) ? entityTag.Value : label.Trim()[..Math.Min(label.Trim().Length, 300)],
+                [.. uniqueIds.Take(100)]);
+            exchange.Send(RevitExchangeFolder.FileName(request.Header.ContractType, request.Header.PackageId), JsonSerializer.Serialize(request, ContractJson.Options));
+            lines.Add($"Asked Revit to select {entityTag} in '{model.Title}' ({uniqueIds.Count} element(s)). Revit does it when the model is the active document and Revit is idle.");
+        }
+
+        return string.Join(" ", lines);
+
+        void Add(RevitModelId modelId, string uniqueId)
+        {
+            if (!targets.TryGetValue(modelId, out var list))
+            {
+                targets[modelId] = list = [];
+            }
+
+            if (!list.Contains(uniqueId, StringComparer.Ordinal))
+            {
+                list.Add(uniqueId);
+            }
+        }
     }
 
     private async Task<string> CreateLinkAsync(RevitModel model, ModelSnapshot snapshot, SnapshotElement element, EngineeringEntity entity, ModelMatchMethod method, CancellationToken cancellationToken)

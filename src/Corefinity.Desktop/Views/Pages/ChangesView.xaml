@@ -10,7 +10,7 @@
         <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
             <TextBlock Text="Review changes" Style="{StaticResource PageTitle}" />
             <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap"
-                       Text="Each card is one proposed change. Approve writes the final value to the engineering data; Deny keeps the current value; Mark flags it to come back to. Nothing reaches a Revit model from here." />
+                       Text="Each card is one proposed change. Approve writes the final value to the engineering data; Deny keeps the current value; Mark flags it to come back to and selects the element in Revit (when the model is open and active). No value reaches a Revit model from here." />
         </StackPanel>
         <ContentControl DockPanel.Dock="Top" Content="{Binding}" ContentTemplate="{StaticResource PageMessages}" Focusable="False" />
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
@@ -96,6 +96,9 @@
                                             Command="{Binding DataContext.DenyCommand, ElementName=Root}" CommandParameter="{Binding}" />
                                     <Button Content="{Binding MarkButtonText}"
                                             Command="{Binding DataContext.ToggleMarkCommand, ElementName=Root}" CommandParameter="{Binding}" />
+                                    <Button Content="Show in Revit" Margin="8,0,0,0"
+                                            ToolTip="Select and zoom to this element in the open Revit model"
+                                            Command="{Binding DataContext.ShowInRevitCommand, ElementName=Root}" CommandParameter="{Binding}" />
                                 </StackPanel>
                             </StackPanel>
                         </Border>

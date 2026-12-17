@@ -169,7 +169,7 @@ are never followed; limits on cells, paragraphs and cell length (`ExtractionLimi
 mislabelled file marks the revision Failed with the reason; it never crashes the app.
 PDF: not supported yet (stored, marked NotSupported). Choosing a PDF library is a separate decision.
 
-## D-024 Observations, interpretations and the manual AI exchange — Proposed (M4)
+## D-024 Observations, interpretations and the manual AI exchange — Accepted (M4; owner, 2026-12-17)
 §8 lists Observation and Interpretation; §9 says AI output is validated, stored as observations or interpretations
 with provenance, and never updates approved data. Decisions:
 - **Observation** (immutable): one claim "these source locations state value V for attribute K of tag T", with
@@ -192,7 +192,7 @@ with provenance, and never updates approved data. Decisions:
 - Processing status (§9 "validation or processing status") is recorded on receipt (`ContractImport.Status`), not
   self-declared inside the package: a producer cannot vouch for its own validity.
 
-## D-025 Conflicts and review rules — Proposed (M5)
+## D-025 Conflicts and review rules — Accepted (M5; owner, 2026-12-17)
 - **Detection** runs on every accepted import, over all attribute keys (the "selected fields" of §16 are, for now,
   every attribute a package reports; a configurable list can narrow it later without code changes to the rule).
   A conflict exists when the live interpretations (Proposed or Accepted) of one (tag, attribute) state two or more
@@ -209,7 +209,7 @@ with provenance, and never updates approved data. Decisions:
   new conflict, so history reads in order. Every action is audited with the values involved.
 - Missing values (an item that lacks an attribute other items have) are not conflicts; they are shown in M8.
 
-## D-026 Revit integration: exchange folder, model identity, element mapping — Proposed (M6)
+## D-026 Revit integration: exchange folder, model identity, element mapping — Accepted (M6; owner, 2026-12-17)
 - **Communication** (§11): versioned JSON packages in a local exchange folder,
   `%LOCALAPPDATA%\Corefinity\Engineering\Exchange` (override: environment variable `COREFINITY_EXCHANGE_PATH` for
   both sides, or `Corefinity:Exchange:RootPath` for the desktop). `to-revit` holds requests, `from-revit` holds answers.
@@ -229,7 +229,7 @@ with provenance, and never updates approved data. Decisions:
 - **Revit 2026.0 runs .NET 8**: the add-in builds as `net8.0-windows` locally until Revit 2026.5.1 is installed (see
   REVIT_INTEGRATION.md). It was compiled against the installed RevitAPI.dll; it has **not** been run inside Revit.
 
-## D-027 Model operations: mapping, approval and reconciliation — Proposed (M7)
+## D-027 Model operations: mapping, approval and reconciliation — Accepted (M7; owner, 2026-12-17)
 - **What can be written**: only instance parameters with text storage that are project or shared parameters, not
   read-only and not ambiguous; never Mark (it identifies elements) and never built-in parameters. Which parameter
   receives which attribute is a per-project `ParameterMapping` set by an engineer, so no customer's parameter names
@@ -248,7 +248,7 @@ with provenance, and never updates approved data. Decisions:
   result can be set aside for review by an engineer. Results are stored as immutable `ExecutionRecord`s; a result
   is imported once.
 
-## D-028 Missing information detection — Proposed (M8)
+## D-028 Missing information detection — Accepted (M8; owner, 2026-12-17)
 Within a category (as the sources name it) of at least three items, an attribute that more than half of the items
 have is expected of all of them; the others are listed with the peers that have it. Computed from proposed and
 accepted values, shown for follow-up and never filled in. It is a deliberately simple, explainable rule, not a
@@ -265,8 +265,11 @@ where documents disagree, every competing value is listed against its source ref
   `EngineerValue`, and Model Operations shows "typed by … (no document states it): reason" as its basis.
 - **Deny** rejects every proposed value; the current value is kept; a conflict left with fewer than two live values
   is resolved as `Denied`.
-- **Mark** (our reading of the owner's "mark button": a flag to come back to a change) changes no value; Approve or
-  Deny removes it.
+- **Mark** flags the change and takes the person to the component in Revit (owner, 2026-12-17: "the mark button
+  actually takes you to that component on the revit model"): a read-only `revit-show-elements-request` asks the
+  add-in to select and zoom to the linked element, or to the elements of the latest snapshot whose Mark is the tag.
+  The add-in acts only when that model is the active document. *Show in Revit* does the same without flagging.
+  The flag changes no value; Approve or Deny removes it.
 - The Conflicts and Reviews page stays for history and notes. Nothing on this screen touches a Revit model.
 
 ---

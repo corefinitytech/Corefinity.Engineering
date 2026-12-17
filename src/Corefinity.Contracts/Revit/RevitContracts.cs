@@ -17,6 +17,9 @@ public static class RevitContractTypes
     /// <summary>Revit → desktop: what happened to each operation, with the values read back from the model.</summary>
     public const string ExecutionResult = "corefinity.revit-execution-result";
 
+    /// <summary>Desktop → Revit: select these elements in the active view and zoom to them. Changes nothing.</summary>
+    public const string ShowElementsRequest = "corefinity.revit-show-elements-request";
+
     public static ContractSchemaVersion Version { get; } = new(1, 0);
 }
 
@@ -37,6 +40,12 @@ public sealed record RevitModelIdentity(
 public sealed record RevitHost(string VersionNumber, string VersionBuild, string? SubVersionNumber, string AddinVersion);
 
 public sealed record SnapshotRequest(ContractHeader Header, IReadOnlyList<string> Categories);
+
+/// <summary>
+/// Select and zoom to elements of one model (the Review Changes page's Mark button). Read-only: the add-in changes no
+/// element; it acts only if the target model is the active document. <see cref="Label"/> is what the person marked.
+/// </summary>
+public sealed record ShowElementsRequest(ContractHeader Header, RevitModelIdentity TargetModel, string Label, IReadOnlyList<string> ElementUniqueIds);
 
 public sealed record ModelSnapshot(
     ContractHeader Header,

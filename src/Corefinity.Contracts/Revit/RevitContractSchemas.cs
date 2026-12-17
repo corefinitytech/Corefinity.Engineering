@@ -11,6 +11,7 @@ public static class RevitContractSchemas
             RevitContractTypes.ModelSnapshot => "revit-model-snapshot",
             RevitContractTypes.OperationPackage => "revit-operation-package",
             RevitContractTypes.ExecutionResult => "revit-execution-result",
+            RevitContractTypes.ShowElementsRequest => "revit-show-elements-request",
             _ => throw new ArgumentOutOfRangeException(nameof(contractType), contractType, "Not a Revit contract type."),
         };
         using var stream = typeof(RevitContractSchemas).Assembly.GetManifestResourceStream($"schemas/{name}.{RevitContractTypes.Version}.schema.json")

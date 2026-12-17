@@ -78,6 +78,7 @@ internal sealed class ExchangeProcessor(string root)
         {
             RevitContractTypes.SnapshotRequest => HandleSnapshotRequest(uiApplication, name, Read<SnapshotRequest>(json, contractType)),
             RevitContractTypes.OperationPackage => HandleOperationPackage(uiApplication, name, Read<OperationPackage>(json, contractType)),
+            RevitContractTypes.ShowElementsRequest => HandleShowElements(uiApplication, name, Read<ShowElementsRequest>(json, contractType)),
             _ => $"{name}: ignored (unknown contract type '{contractType}')",
         };
     }
@@ -90,6 +91,7 @@ internal sealed class ExchangeProcessor(string root)
         {
             SnapshotRequest request => request.Header,
             OperationPackage package => package.Header,
+            ShowElementsRequest show => show.Header,
             _ => null,
         };
         var validation = ContractHeaderValidator.Validate(header, contractType, RevitContractTypes.Version);
@@ -131,6 +133,34 @@ internal sealed class ExchangeProcessor(string root)
         Write(snapshot.Header, JsonSerializer.Serialize(snapshot, ContractJson.Options));
         AddinLog.Info($"Snapshot of '{document.Title}' written: {elements.Count} element(s).");
         return $"{name}: snapshot of '{document.Title}' with {elements.Count} element(s)";
+    }
+
+    /// <summary>Selects and zooms to elements of the active model. Read-only: no transaction, nothing is changed.</summary>
+    private static string HandleShowElements(UIApplication uiApplication, string name, ShowElementsRequest request)
+    {
+        var active = uiApplication.ActiveUIDocument;
+        if (active?.Document is not { IsFamilyDocument: false } document || document.CreationGUID != request.TargetModel.DocumentCreationGuid)
+        {
+            return $"{name}: not shown ('{request.TargetModel.Title}' is not the active model)";
+        }
+
+        var ids = new List<ElementId>();
+        foreach (var uniqueId in request.ElementUniqueIds.Take(100))
+        {
+            if (document.GetElement(uniqueId) is { } element)
+            {
+                ids.Add(element.Id);
+            }
+        }
+
+        if (ids.Count == 0)
+        {
+            return $"{name}: none of the elements for '{request.Label}' exist in '{document.Title}'";
+        }
+
+        active.Selection.SetElementIds(ids);
+        active.ShowElements(ids);
+        return $"{name}: selected and zoomed to {ids.Count} element(s) for '{request.Label}'";
     }
 
     private string HandleOperationPackage(UIApplication uiApplication, string name, OperationPackage package)

@@ -176,4 +176,34 @@ public sealed class RevitModelWorkflowTests : IAsyncLifetime
         Assert.Contains("rejected", Assert.Single(outcome.Lines), StringComparison.Ordinal);
         Assert.Empty(await _host.RunAsync<IRevitIntegrationService, IReadOnlyList<RevitModelView>>(s => s.ListModelsAsync(_demo.Project.Id, CancellationToken.None)));
     }
+
+    [Fact]
+    public async Task ShowInRevit_FindsTheElementByMark_AndWritesARequestMatchingItsSchema()
+    {
+        _demo.WriteStandardSnapshot();
+        await _demo.ReceiveAsync();
+
+        var message = await _host.RunAsync<IRevitIntegrationService, string>(s => s.ShowInRevitAsync(_demo.Project.Id, "AHU-02", "AHU-02 airflow", CancellationToken.None));
+
+        Assert.Contains("Asked Revit to select", message, StringComparison.Ordinal);
+        var file = Assert.Single(Directory.GetFiles(_demo.ToRevit, "revit-show-elements-request-*.json"));
+        var json = await File.ReadAllTextAsync(file, TestContext.Current.CancellationToken);
+        var validator = _host.Provider.GetRequiredService<IJsonSchemaValidator>();
+        Assert.Empty(validator.Validate(RevitContractSchemas.Get(RevitContractTypes.ShowElementsRequest), json, 10));
+        var request = JsonSerializer.Deserialize<ShowElementsRequest>(json, ContractJson.Options)!;
+        Assert.Equal(["uid-ahu-02"], request.ElementUniqueIds);
+        Assert.Equal(DemoScenario.ModelGuid, request.TargetModel.DocumentCreationGuid);
+    }
+
+    [Fact]
+    public async Task ShowInRevit_WithoutAMatchingElement_SendsNothing()
+    {
+        _demo.WriteStandardSnapshot();
+        await _demo.ReceiveAsync();
+
+        var message = await _host.RunAsync<IRevitIntegrationService, string>(s => s.ShowInRevitAsync(_demo.Project.Id, "FCU-99", "FCU-99", CancellationToken.None));
+
+        Assert.Contains("no element in the latest snapshot", message, StringComparison.Ordinal);
+        Assert.Empty(Directory.Exists(_demo.ToRevit) ? Directory.GetFiles(_demo.ToRevit, "revit-show-elements-request-*.json") : []);
+    }
 }

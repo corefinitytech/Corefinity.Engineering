@@ -109,6 +109,7 @@ cannot carry a schema library into Revit, deserializes strictly and validates th
 | `corefinity.revit-model-snapshot` 1.0 | Revit → desktop | Model identity (`Document.CreationGUID`, title, path, workshared, `DocumentVersion` GUID and number of saves), Revit build, and each element's `UniqueId`, `ElementId`, category, family, type, Mark and instance parameters (name, storage, value as displayed, read-only, shared, built-in). |
 | `corefinity.revit-operation-package` 1.0 | desktop → Revit | Approved text-parameter changes for one model: element `UniqueId`, expected Mark, parameter name, expected previous value, new value. |
 | `corefinity.revit-execution-result` 1.0 | Revit → desktop | Package outcome (`completed`, `rejected`, `failed`, `partially-completed`) and per operation (`completed`, `stale`, `blocked`, `not-attempted`, `failed`) with the values read before and after. |
+| `corefinity.revit-show-elements-request` 1.0 | Desktop → Revit | Select and zoom to elements (by UniqueId) of the target model. Read-only; ignored unless that model is the active document (D-029). |
 
 Files are named `<type>-<packageId>.json` and written to a temporary name, then renamed. Handled files are moved
 aside (`to-revit/processed`, `from-revit/imported`, `from-revit/rejected`), never deleted. Responses for another
