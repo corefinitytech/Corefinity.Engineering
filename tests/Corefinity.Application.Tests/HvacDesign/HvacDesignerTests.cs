@@ -297,6 +297,44 @@ public sealed class HvacDesignerTests
     }
 
     [Fact]
+    public void TwoStoreys_GetOutdoorAirAndExhaustRisers_ToTheRoof_SizedForTheLevelsTheyServe()
+    {
+        CatalogRoom Floor(string n, string name, double w, double d, double x, double y, double level) => Room(n, name, w, d, x, y, level: level);
+        CatalogRoom[] Storey(double level, string p) =>
+        [
+            Floor($"{p}C", "Corridor", 30000, 2400, 0, 0, level),
+            Floor($"{p}01", "Office", 7000, 6000, 0, 2400, level),
+            Floor($"{p}02", "Office", 7000, 6000, 7500, 2400, level),
+            Floor($"{p}03", "Toilet", 4000, 4000, 15000, 2400, level),
+            Floor($"{p}M", "Mechanical Room", 5000, 6000, 30000, 0, level),
+            Floor($"{p}S", "Stair", 4000, 6000, 20000, 2400, level),
+        ];
+        CatalogRoom[] rooms = [.. Storey(0, "1"), .. Storey(4500, "2")];
+        var catalog = Catalog(rooms);
+        var result = HvacDesigner.Design(rooms, catalog.Levels, Settings(catalog) with { Zoned = true });
+
+        Assert.Equal(2, result.Levels.Count);
+        var risers = result.Levels.SelectMany(l => l.Items.Where(i => i.TopOffsetMm is not null).Select(i => (Level: l, Riser: i))).ToList();
+        var outdoor = risers.Where(r => r.Riser.Source.Contains("Outdoor air riser", StringComparison.Ordinal)).ToList();
+        var exhaust = risers.Where(r => r.Riser.Source.Contains("Exhaust riser", StringComparison.Ordinal)).ToList();
+        Assert.Equal(2, outdoor.Count);
+        Assert.Equal(2, exhaust.Count);
+        // One stack: every piece at the same point, each rising past the next level.
+        Assert.Single(outdoor.Select(r => (r.Riser.X, r.Riser.Y)).Distinct());
+        Assert.All(risers, r => Assert.True(r.Riser.TopOffsetMm > 4500, "up past the floor above or the roof"));
+        // The piece above level 2 carries both levels' air, so it is no smaller.
+        Assert.True(outdoor[1].Riser.WidthMm * outdoor[1].Riser.HeightMm >= outdoor[0].Riser.WidthMm * outdoor[0].Riser.HeightMm);
+        var top = result.Levels[^1].Items;
+        Assert.Contains(top, i => i.Kind == BuildElementKind.Equipment && i.Tag == "FAHU-1");
+        Assert.All(result.Levels, l => Assert.Contains(l.Items, i => i.Source.Contains("outdoor air from the riser", StringComparison.Ordinal)));
+        Assert.All(result.Levels, l => Assert.Contains(l.Items, i => i.Source.Contains("exhaust to the riser", StringComparison.Ordinal)));
+        Assert.Contains(result.Notes, n => n.Contains("beside", StringComparison.Ordinal) && n.Contains("Stair", StringComparison.Ordinal));
+        // Each level's toilet exhaust, its main and the riser are one connected system.
+        Assert.All(result.Levels, l => Assert.Equal(1, Components(l.Items, "Exhaust Air")));
+        Assert.Equal(CheckOutcome.Pass, result.Checks.Single(c => c.Check.StartsWith("Equal friction", StringComparison.Ordinal)).Outcome);
+    }
+
+    [Fact]
     public void WithoutBeams_TheClashCheckSaysItWasNotChecked()
     {
         var result = Design(Room("101", "Office", 7000, 6000));

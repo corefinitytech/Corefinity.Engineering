@@ -52,6 +52,7 @@ Milestone 8:
   (D-034), never rerouted, and columns are not read; duct pressure drop is not summed to a fan static
   pressure; exhaust ducts end open. Zoning (D-033) groups rooms along each level by capacity only (not by orientation
   or use schedule), finds plant rooms by name, and does not apply the ASHRAE 62.1 multiple-zone outdoor air
-  correction; mains and room runs share one height, so they are not checked for crossings; no central plant, risers
-  or shafts; per-room units in rooms of more than two units have middle units that may not connect.
+  correction; mains and room runs share one height, so they are not checked for crossings; risers (D-035) are placed
+  by room names and the core, with no shaft size, fire rating or central (chilled water) plant; outdoor air branches end
+  at their unit; per-room units in rooms of more than two units have middle units that may not connect.
 - No customer requirements are captured. The Qatar prospect's needs are unknown and nothing here is based on them.

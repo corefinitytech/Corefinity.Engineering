@@ -26,7 +26,8 @@ internal static class PhysicalFit
     /// The settings for one level with the duct depth limit that fits, and a note saying what set it (null when the
     /// design basis depth already fits).
     /// </summary>
-    public static HvacDesignSettings Fit(IReadOnlyList<CatalogRoom> rooms, CatalogLevelSpan span, IReadOnlyList<CatalogBeam> beams, HvacDesignSettings s, out string? note)
+    public static HvacDesignSettings Fit(IReadOnlyList<CatalogRoom> rooms, CatalogLevelSpan span, IReadOnlyList<CatalogBeam> beams, HvacDesignSettings s, out string? note,
+        int extraLayers = 0)
     {
         note = null;
         var served = rooms.Where(r => DesignRules.Classify(r.Name, s.RoomTypes) is { Served: true }).ToList();
@@ -41,7 +42,8 @@ internal static class PhysicalFit
             return s;
         }
 
-        var layers = served.Any(r => DesignRules.Classify(r.Name, s.RoomTypes) is { ExhaustLpsM2: > 0 }) ? 3 : 2;
+        // Supply and return; exhaust where a room has it; the outdoor air branch from the riser when there is one.
+        var layers = (served.Any(r => DesignRules.Classify(r.Name, s.RoomTypes) is { ExhaustLpsM2: > 0 }) ? 3 : 2) + extraLayers;
         var space = top.Value - span.CeilingMm - HvacDesigner.TerminalDropMm - ((layers - 1) * LayerGapMm);
         var fit = Math.Floor(space / layers / 50) * 50;
         if (fit >= s.DuctHeightMm)

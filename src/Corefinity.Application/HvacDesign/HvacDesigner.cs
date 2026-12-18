@@ -66,8 +66,22 @@ public static class HvacDesigner
     internal static void Sized(string source, double flowLps, DuctSize size, bool trunk) =>
         t_ducts?.Add(new SizedDuct(t_level ?? string.Empty, source, flowLps, size, trunk));
 
-    internal static void Chose(string tag, EquipmentChoice unit, double servedLps, IReadOnlyList<(string Key, double Share)> rooms) =>
-        t_units?.Add(new ChosenUnit(t_level ?? string.Empty, tag, unit.TypeName, unit.CapacityLps, servedLps, rooms));
+    internal static void Chose(string tag, EquipmentChoice unit, double servedLps, IReadOnlyList<(string Key, double Share)> rooms, double outdoorLps = 0) =>
+        t_units?.Add(new ChosenUnit(t_level ?? string.Empty, tag, unit.TypeName, unit.CapacityLps, servedLps, rooms, outdoorLps));
+
+    internal static string? CurrentLevel
+    {
+        get => t_level;
+        set => t_level = value;
+    }
+
+    internal static IEnumerable<ChosenUnit> UnitsOn(string levelName) => (t_units ?? []).Where(u => u.LevelName == levelName);
+
+    [ThreadStatic]
+    private static List<(string Level, CadPoint At, double FlowLps)>? t_exhaustEnds;
+
+    /// <summary>Where a room's exhaust duct ends open (world, mm) and the air it carries, for the exhaust riser.</summary>
+    internal static IReadOnlyList<(string Level, CadPoint At, double FlowLps)> ExhaustEnds => t_exhaustEnds ?? [];
 
     internal static string RoomKey(string levelName, CatalogRoom room) => levelName + "\n" + room.Number + "\n" + room.Name;
     internal const double ColumnToleranceMm = 100;
@@ -93,7 +107,10 @@ public static class HvacDesigner
         var context = LoadContext.For(rooms, settings);
         t_ducts = [];
         t_units = [];
+        t_exhaustEnds = [];
+        var risers = Risers.Wanted(rooms, settings);
         var spans = new List<CatalogLevelSpan>();
+        var works = new List<Risers.LevelWork>();
         var groups = rooms.GroupBy(r => Math.Round(r.LevelElevationMm / 10) * 10).OrderBy(g => g.Key).ToList();
         for (var gi = 0; gi < groups.Count; gi++)
         {
@@ -106,7 +123,7 @@ public static class HvacDesigner
             var span = new CatalogLevelSpan(levelName, group.First().LevelElevationMm, group.Max(r => CeilingOf(r, settings)),
                 heights.Count > 0 ? group.First().LevelElevationMm + heights.Min() : null);
             spans.Add(span);
-            var levelSettings = PhysicalFit.Fit(group.ToList(), span, beams ?? [], settings, out var fitNote);
+            var levelSettings = PhysicalFit.Fit(group.ToList(), span, beams ?? [], settings, out var fitNote, risers ? 1 : 0);
             var items = new List<BuildItem>();
             var levelNotes = new List<string>();
             if (fitNote is not null)
@@ -134,11 +151,15 @@ public static class HvacDesigner
                 }
             }
 
-            if (items.Count > 0)
-            {
-                levels.Add(new LevelDesign(levelName, elevation, items, levelNotes));
-            }
+            works.Add(new Risers.LevelWork(levelName, elevation, span, levelSettings.DuctHeightMm, items, levelNotes, sequence, group.ToList()));
         }
+
+        if (risers)
+        {
+            Risers.Plan(works, settings, notes);
+        }
+
+        levels.AddRange(works.Where(w => w.Items.Count > 0).Select(w => new LevelDesign(w.LevelName, w.ElevationMm, w.Items, w.Notes)));
 
         var served = roomDesigns.Count(r => r.SupplyTerminals + r.ExhaustTerminals > 0);
         var units = levels.Sum(l => l.Items.Count(i => i.Kind == BuildElementKind.Equipment));
@@ -152,6 +173,7 @@ public static class HvacDesigner
         t_ducts = null;
         t_units = null;
         t_level = null;
+        t_exhaustEnds = null;
         var failed = checks.Count(c => c.Outcome == CheckOutcome.Fail);
         notes.Add($"Standards check: {checks.Count(c => c.Outcome == CheckOutcome.Pass)} passed, {failed} failed, {checks.Count(c => c.Outcome == CheckOutcome.NotChecked)} not checked (see the check list).");
         return new HvacDesignResult(roomDesigns, levels, notes) { Checks = checks };
@@ -175,7 +197,7 @@ public static class HvacDesigner
         room.CeilingMm is > 1800 and var c ? c : Math.Min(s.DefaultCeilingMm, Math.Max(2100, room.HeightMm - 600));
 
     /// <summary>Bottom of the shared supply ducts on a level: above the highest ceiling of the rooms that may share a unit.</summary>
-    private static double SharedBottom(IReadOnlyList<CatalogRoom> rooms, HvacDesignSettings s) =>
+    internal static double SharedBottom(IReadOnlyList<CatalogRoom> rooms, HvacDesignSettings s) =>
         rooms.Where(r => DesignRules.Classify(r.Name, s.RoomTypes) is { Served: true, OwnUnit: false })
             .Select(r => CeilingOf(r, s)).DefaultIfEmpty(s.DefaultCeilingMm).Max() + TerminalDropMm;
 
@@ -294,7 +316,7 @@ public static class HvacDesigner
                 items.Add(BuildItem.Designed(++sequence, BuildElementKind.Equipment, tag, $"Design: {label}", unit.FamilyName, unit.TypeName, null,
                     frame.ToWorld(unitAt).X, frame.ToWorld(unitAt).Y, null, null, 0, frame.Degrees, null, null));
                 unitCount++;
-                Chose(tag, unit, zoneAir, [(RoomKey(levelName, room), supplyAir > 0 ? zoneAir / supplyAir : 1)]);
+                Chose(tag, unit, zoneAir, [(RoomKey(levelName, room), supplyAir > 0 ? zoneAir / supplyAir : 1)], supplyAir > 0 ? outdoor * zoneAir / supplyAir : outdoor);
                 foreach (var p in zone)
                 {
                     AddTerminal(items, ref sequence, s.Supply, label, frame, p, ceiling);
@@ -357,7 +379,7 @@ public static class HvacDesigner
 
         Fishbone(items, ref sequence, $"Design: {label} exhaust", s, s.ExhaustSystem, frame, exhaustPoints, exhaustAir / exhaustPoints.Count, TrunkV(exhaustPoints, spacing),
             exhaustPoints.Min(p => p.X) - (spacing / 2), true, bottomMm);
-        noteParts.Add("exhaust duct ends open at the room edge for a fan or shaft");
+        t_exhaustEnds?.Add((t_level ?? string.Empty, frame.ToWorld(new CadPoint(exhaustPoints.Min(p => p.X) - (spacing / 2), TrunkV(exhaustPoints, spacing))), exhaustAir));
         return exhaustPoints.Count;
     }
 

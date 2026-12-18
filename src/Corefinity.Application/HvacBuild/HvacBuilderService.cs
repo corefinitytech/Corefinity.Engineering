@@ -352,7 +352,7 @@ internal sealed class HvacBuilderService(
             plan.LevelName,
             [.. plan.Items.OrderBy(i => i.Sequence).Select(i => new BuildItemSpec(
                 i.ItemId, (BuildItemKind)(int)i.Kind, i.Tag, i.FamilyName, i.TypeName, i.SystemTypeName,
-                i.X, i.Y, i.X2, i.Y2, i.OffsetMm, i.RotationDegrees, i.WidthMm, i.HeightMm, i.DiameterMm))],
+                i.X, i.Y, i.X2, i.Y2, i.OffsetMm, i.RotationDegrees, i.WidthMm, i.HeightMm, i.DiameterMm, i.TopOffsetMm))],
             plan.LevelElevationMm);
         plan.MarkSent(package.Header.PackageId, now);
         exchange.Send(RevitExchangeFolder.FileName(package.Header.ContractType, package.Header.PackageId), JsonSerializer.Serialize(package, ContractJson.Options));

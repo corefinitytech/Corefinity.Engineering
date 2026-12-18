@@ -241,6 +241,13 @@
           ],
           "minimum": 1,
           "maximum": 10000.0
+        },
+        "topOffsetMm": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "A riser: the height of the duct's top end above the level; its bottom is offsetMm and x2/y2 equal x/y."
         }
       },
       "description": "Millimetres from the model's internal origin; heights above the level. Ducts use x2/y2, the duct type in typeName and systemTypeName."

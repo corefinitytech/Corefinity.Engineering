@@ -28,7 +28,7 @@ public sealed record DesignCheck(string Standard, string Check, CheckOutcome Out
 internal sealed record SizedDuct(string LevelName, string Source, double FlowLps, DuctSize Size, bool Trunk);
 
 /// <summary>A unit as it was chosen: its capacity, the air it serves and the rooms it serves (key: level, number, name).</summary>
-internal sealed record ChosenUnit(string LevelName, string Tag, string TypeName, double CapacityLps, double ServedLps, IReadOnlyList<(string Key, double Share)> Rooms);
+internal sealed record ChosenUnit(string LevelName, string Tag, string TypeName, double CapacityLps, double ServedLps, IReadOnlyList<(string Key, double Share)> Rooms, double OutdoorLps = 0);
 
 /// <summary>
 /// Checks a finished design against the standards it claims to follow, from the numbers the designer used, so the
@@ -196,7 +196,7 @@ public static class DesignAudit
         var checkedLevels = 0;
         foreach (var level in levels)
         {
-            var ducts = level.Items.Where(i => i.Kind == BuildElementKind.Duct && i.HeightMm is not null).ToList();
+            var ducts = level.Items.Where(i => i.Kind == BuildElementKind.Duct && i.HeightMm is not null && i.TopOffsetMm is null).ToList();
             var span = spans.FirstOrDefault(x => x.LevelName == level.LevelName);
             if (ducts.Count == 0 || span is null)
             {
@@ -244,7 +244,7 @@ public static class DesignAudit
             var ceiling = span.ElevationMm + span.CeilingMm;
             var roof = span.NextLevelMm is { } next ? next + 300 : ceiling + 3000;
             var near = beams.Where(b => b.BottomMm > ceiling && b.BottomMm < roof).ToList();
-            foreach (var duct in level.Items.Where(i => i.Kind == BuildElementKind.Duct && i.X2 is not null && i.HeightMm is not null))
+            foreach (var duct in level.Items.Where(i => i.Kind == BuildElementKind.Duct && i.X2 is not null && i.HeightMm is not null && i.TopOffsetMm is null))
             {
                 pieces++;
                 var top = span.ElevationMm + duct.OffsetMm + (duct.HeightMm!.Value / 2);

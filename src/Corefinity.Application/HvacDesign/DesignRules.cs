@@ -54,7 +54,11 @@ public sealed record HvacDesignSettings(
     double ReturnAirFraction = 0.9,
     double MinUnitRoomM2 = 12,
     DesignBasisDocument? Basis = null,
-    bool Zoned = false);
+    bool Zoned = false)
+{
+    /// <summary>The exhaust fan family put on the roof over the exhaust riser; null when the model has none loaded.</summary>
+    public EquipmentChoice? ExhaustFan { get; init; }
+}
 
 public static class DesignRules
 {
@@ -140,7 +144,14 @@ public static class DesignRules
             DefaultCeilingMm: 2700,
             MinTerminalSpacingMm: 1800,
             MaxTerminalSpacingMm: 4500,
-            WallClearanceMm: 600), null);
+            WallClearanceMm: 600)
+        {
+            ExhaustFan = equipment
+                .Where(t => t.FamilyName.Contains("fan", StringComparison.OrdinalIgnoreCase) && !t.FamilyName.Contains("coil", StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(t => t.FamilyName.Contains("exhaust", StringComparison.OrdinalIgnoreCase))
+                .Select(t => new EquipmentChoice(t.FamilyName, t.TypeName, NominalCapacityLps(t.TypeName)))
+                .FirstOrDefault(),
+        }, null);
     }
 
     /// <summary>

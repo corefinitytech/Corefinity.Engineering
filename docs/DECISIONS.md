@@ -444,6 +444,27 @@ air terminals and route ducts, milestone by milestone, with Autodesk default fam
   top above the soffit); the standards check lists the clashes, or "not checked" when no beams were read.
 - Not included: penetrations through beams (sleeves need the structural engineer), columns, sprinkler mains and cable
   trays, and routing around a clash in plan; ducts only get shallower.
+
+## D-035 Shafts and risers: outdoor air from a roof FAHU, exhaust to a roof fan — Accepted (requested by the owner, 2026-12-18)
+
+- **When:** served rooms on more than one level. One riser stack serves the building.
+- **Where:** in a room named as a shaft or riser (`SHAFT`, `RISER`, `DUCT`), the one found at the same place on the most
+  levels; else just outside the stair or lift core nearest the middle of the served rooms, 600 mm clear, with a note
+  that the architect must give the risers a shaft there; else the middle of the served rooms.
+- **Outdoor air:** a fresh air handling unit (FAHU-1, the smallest loaded unit type that carries all the outdoor air)
+  on the roof; an outdoor air riser down to every level; on each level a branch from the riser to each unit with the
+  unit's outdoor air (ASHRAE 62.1 Vbz of the rooms it serves), in the layer above supply, return and exhaust. The
+  ducts carry the mark `OA`; the add-in leaves them out of unit connections because the unit families have no
+  outdoor air connector, so each branch ends at its unit.
+- **Exhaust:** each room's exhaust duct is collected on its level by a main to the exhaust riser at the exhaust
+  ducts' height; the riser rises to an exhaust fan on the roof (the first loaded Mechanical Equipment family with
+  "fan" and not "coil" in its name), or ends open at the roof with a note when none is loaded.
+- **Sizing:** each storey's riser piece by equal friction for the air of every level below it (outdoor air: the levels
+  it feeds; exhaust: the levels it collects), velocity limit of trunks, aspect ratio at most 2:1, at least the basis
+  duct depth or 500 mm. A riser is one vertical duct per storey (contract field `topOffsetMm`).
+- Not included: chilled water risers and a central plant (the units are air-cooled DX as loaded), shaft size and
+  fire rating, dampers at floor penetrations, the FAHU's own psychrometric selection (energy recovery, pre-cooling),
+  and pressure drop up the risers to the fan.
 ---
 
 ## Open items carried from master context §18

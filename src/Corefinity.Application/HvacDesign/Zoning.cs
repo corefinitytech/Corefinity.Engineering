@@ -153,7 +153,7 @@ internal static class Zoning
             var world = frame.ToWorld(unitAt);
             items.Add(BuildItem.Designed(++sequence, BuildElementKind.Equipment, tag, $"Design: zone {tag}", unit.FamilyName, unit.TypeName, null,
                 world.X, world.Y, null, null, 0, Math.Round(rotation, 4), null, null));
-            HvacDesigner.Chose(tag, unit, zoneSupply, [.. zone.Select(r => (HvacDesigner.RoomKey(levelName, r.Room), 1.0))]);
+            HvacDesigner.Chose(tag, unit, zoneSupply, [.. zone.Select(r => (HvacDesigner.RoomKey(levelName, r.Room), 1.0))], zone.Sum(r => r.OutdoorLps));
             Tree(items, ref sequence, $"Design: {tag} supply main", s, s.SupplySystem, frame, root, v, supply, shared.SupplyCentre);
             if (returns.Count > 0)
             {
@@ -288,7 +288,7 @@ internal static class Zoning
     /// air of the points beyond it, found by walking the pieces out from the root.
     /// </summary>
     internal static void Tree(List<BuildItem> items, ref int sequence, string source, HvacDesignSettings s, string system, HvacDesigner.Frame frame,
-        CadPoint root, double v, IReadOnlyList<(CadPoint P, double Flow)> points, double centreMm)
+        CadPoint root, double v, IReadOnlyList<(CadPoint P, double Flow)> points, double centreMm, string? tag = null)
     {
         var segments = new List<(CadPoint A, CadPoint B)>();
         var lo = Math.Min(points.Min(p => p.P.X), root.X);
@@ -311,7 +311,8 @@ internal static class Zoning
         }
 
         // Points on the main itself cut it there, so the room run that ends there meets a joint.
-        var cuts = points.Where(p => Math.Abs(p.P.Y - v) <= 1).Select(p => (p.P, p.P));
+        // The root cuts it too, when it stands part way along (a riser between the points it feeds).
+        var cuts = points.Where(p => Math.Abs(p.P.Y - v) <= 1).Select(p => (p.P, p.P)).Append((root, root));
         var pieces = BuildPlanner.Split([.. segments, .. cuts]).Where(x => x.A.DistanceTo(x.B) >= BuildPlanner.MinimumDuctMm).ToList();
         if (pieces.Count == 0)
         {
@@ -378,7 +379,7 @@ internal static class Zoning
             HvacDesigner.Sized(source, Math.Max(flow, smallest), size, main);
             var wa = frame.ToWorld(a);
             var wb = frame.ToWorld(b);
-            items.Add(BuildItem.Designed(++sequence, BuildElementKind.Duct, null, source, null, s.DuctTypeName, system,
+            items.Add(BuildItem.Designed(++sequence, BuildElementKind.Duct, tag, source, null, s.DuctTypeName, system,
                 wa.X, wa.Y, wb.X, wb.Y, centreMm, 0, size.WidthMm, size.HeightMm));
         }
     }

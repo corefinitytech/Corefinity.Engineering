@@ -59,7 +59,8 @@ public sealed record BuildItemSpec(
     double RotationDegrees,
     double? WidthMm,
     double? HeightMm,
-    double? DiameterMm);
+    double? DiameterMm,
+    double? TopOffsetMm = null);
 
 public sealed record BuildResult(
     ContractHeader Header,

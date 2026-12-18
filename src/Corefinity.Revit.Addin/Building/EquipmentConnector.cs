@@ -119,8 +119,10 @@ internal static class EquipmentConnector
         return distances.Count == 0 ? double.MaxValue : distances.Min();
     }
 
+    /// <summary>Outdoor air ducts (marked "OA" by the designer) end at a unit that has no connector for them.</summary>
     private static List<Connector> OpenEnds(Document document, IReadOnlyList<ElementId> ductIds) =>
         ductIds.Select(document.GetElement).OfType<Duct>()
+            .Where(d => d.get_Parameter(BuiltInParameter.ALL_MODEL_MARK)?.AsString() != "OA")
             .SelectMany(d => d.ConnectorManager.Connectors.Cast<Connector>().Where(c => c.ConnectorType == ConnectorType.End && !c.IsConnected))
             .ToList();
 

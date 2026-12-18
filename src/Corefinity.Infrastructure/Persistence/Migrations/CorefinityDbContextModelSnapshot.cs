@@ -1555,6 +1555,9 @@ namespace Corefinity.Infrastructure.Persistence.Migrations
                                 .HasMaxLength(64)
                                 .HasColumnType("TEXT");
 
+                            b1.Property<double?>("TopOffsetMm")
+                                .HasColumnType("REAL");
+
                             b1.Property<string>("TypeName")
                                 .IsRequired()
                                 .HasMaxLength(256)

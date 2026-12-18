@@ -304,7 +304,9 @@ internal static class BuildExecutor
     private static ElementId PlaceDuct(Document document, Level level, DuctType ductType, MechanicalSystemType systemType, BuildItemSpec item)
     {
         var z = level.Elevation + Feet(item.OffsetMm);
-        var duct = Duct.Create(document, systemType.Id, ductType.Id, level.Id, new XYZ(Feet(item.X), Feet(item.Y), z), new XYZ(Feet(item.X2!.Value), Feet(item.Y2!.Value), z));
+        // A riser runs straight up from its offset to its top offset; Revit keeps a vertical duct's ends where given.
+        var top = item.TopOffsetMm is { } t ? level.Elevation + Feet(t) : z;
+        var duct = Duct.Create(document, systemType.Id, ductType.Id, level.Id, new XYZ(Feet(item.X), Feet(item.Y), z), new XYZ(Feet(item.X2!.Value), Feet(item.Y2!.Value), top));
         if (item.DiameterMm is { } diameter)
         {
             Set(duct, BuiltInParameter.RBS_CURVE_DIAMETER_PARAM, Feet(diameter));
@@ -315,7 +317,11 @@ internal static class BuildExecutor
             Set(duct, BuiltInParameter.RBS_CURVE_HEIGHT_PARAM, Feet(item.HeightMm!.Value));
         }
 
-        Set(duct, BuiltInParameter.RBS_OFFSET_PARAM, Feet(item.OffsetMm));
+        if (item.TopOffsetMm is null)
+        {
+            Set(duct, BuiltInParameter.RBS_OFFSET_PARAM, Feet(item.OffsetMm));
+        }
+
         if (item.Mark is not null)
         {
             duct.get_Parameter(BuiltInParameter.ALL_MODEL_MARK)?.Set(item.Mark);

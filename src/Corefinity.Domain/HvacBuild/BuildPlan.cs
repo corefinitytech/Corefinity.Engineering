@@ -260,13 +260,20 @@ public sealed class BuildItem
 
     public double? DiameterMm { get; private set; }
 
+    /// <summary>
+    /// For a vertical duct (a riser): the height of its top end above the plan's level, mm; its bottom end is at
+    /// <see cref="OffsetMm"/> and both ends share (<see cref="X"/>, <see cref="Y"/>). Null for a horizontal duct.
+    /// </summary>
+    public double? TopOffsetMm { get; private set; }
+
     public BuildItemStatus Status { get; private set; }
 
     public string? ElementUniqueId { get; private set; }
 
     public string? Message { get; private set; }
 
-    public double? LengthMm => X2 is { } x2 && Y2 is { } y2 ? Math.Sqrt(((x2 - X) * (x2 - X)) + ((y2 - Y) * (y2 - Y))) : null;
+    public double? LengthMm => TopOffsetMm is { } top ? Math.Abs(top - OffsetMm)
+        : X2 is { } x2 && Y2 is { } y2 ? Math.Sqrt(((x2 - X) * (x2 - X)) + ((y2 - Y) * (y2 - Y))) : null;
 
     public static BuildItem Instance(int sequence, BuildRule rule, string? tag, double x, double y, double rotationDegrees)
     {
@@ -309,11 +316,18 @@ public sealed class BuildItem
         double offsetMm,
         double rotationDegrees,
         double? widthMm,
-        double? heightMm)
+        double? heightMm,
+        double? topOffsetMm = null)
     {
-        if (kind == BuildElementKind.Duct && (x2 is null || y2 is null || Math.Abs(x2.Value - x) + Math.Abs(y2.Value - y) < 1))
+        var vertical = kind == BuildElementKind.Duct && topOffsetMm is { } top && Math.Abs(top - offsetMm) >= 1;
+        if (kind == BuildElementKind.Duct && !vertical && (x2 is null || y2 is null || Math.Abs(x2.Value - x) + Math.Abs(y2.Value - y) < 1))
         {
             throw new DomainException("A duct needs two different end points.");
+        }
+
+        if (vertical && (x2 is null || y2 is null || Math.Abs(x2.Value - x) + Math.Abs(y2.Value - y) >= 1))
+        {
+            throw new DomainException("A riser's two ends share one point in plan.");
         }
 
         if (kind != BuildElementKind.Duct && string.IsNullOrWhiteSpace(familyName))
@@ -339,6 +353,7 @@ public sealed class BuildItem
             RotationDegrees = Math.Round(((rotationDegrees % 360) + 360) % 360, 6),
             WidthMm = kind == BuildElementKind.Duct ? widthMm : null,
             HeightMm = kind == BuildElementKind.Duct ? heightMm : null,
+            TopOffsetMm = vertical ? Math.Round(topOffsetMm!.Value, 1) : null,
             Status = BuildItemStatus.Planned,
         };
     }
