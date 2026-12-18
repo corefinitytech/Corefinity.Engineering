@@ -34,8 +34,60 @@
             <TextBlock Text="{Binding CatalogInfo}" Style="{StaticResource Muted}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="10,0" />
         </DockPanel>
 
-        <TabControl IsEnabled="{Binding ProjectContext.HasProject}">
-            <TabItem Header="1 · Drawing">
+        <TabControl IsEnabled="{Binding ProjectContext.HasProject}" SelectedIndex="{Binding SelectedTab}">
+            <TabItem Header="Design from building">
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+                            <Button Content="Design HVAC for every room" Command="{Binding DesignCommand}" Style="{StaticResource PrimaryButton}" />
+                            <Button Content="Approve and send all drafts" Command="{Binding SendAllDraftsCommand}" />
+                        </StackPanel>
+                        <TextBlock Text="{Binding DesignInfo}" Style="{StaticResource Muted}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0" />
+                    </DockPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="3*" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="2*" />
+                        </Grid.ColumnDefinitions>
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Top" Text="Rooms and the air designed for them" Style="{StaticResource SectionTitle}" Margin="0,0,0,6" />
+                            <DataGrid ItemsSource="{Binding DesignRooms}">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Level" Binding="{Binding LevelName}" Width="110" />
+                                    <DataGridTextColumn Header="Room" Binding="{Binding Number}" Width="60" />
+                                    <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="*" />
+                                    <DataGridTextColumn Header="Treated as" Binding="{Binding RoomType}" Width="*" />
+                                    <DataGridTextColumn Header="m²" Binding="{Binding AreaM2, StringFormat=0}" Width="50" />
+                                    <DataGridTextColumn Header="Outdoor L/s" Binding="{Binding OutdoorAirLps}" Width="80" />
+                                    <DataGridTextColumn Header="Supply L/s" Binding="{Binding SupplyLps}" Width="75" />
+                                    <DataGridTextColumn Header="Exhaust L/s" Binding="{Binding ExhaustLps}" Width="80" />
+                                    <DataGridTextColumn Header="Supply" Binding="{Binding SupplyTerminals}" Width="55" />
+                                    <DataGridTextColumn Header="Return" Binding="{Binding ReturnTerminals}" Width="55" />
+                                    <DataGridTextColumn Header="Exhaust" Binding="{Binding ExhaustTerminals}" Width="60" />
+                                    <DataGridTextColumn Header="Units" Binding="{Binding Units}" Width="45" />
+                                    <DataGridTextColumn Header="Check" Binding="{Binding Note}" Width="2*" />
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </DockPanel>
+                        <DockPanel Grid.Column="2">
+                            <TextBlock DockPanel.Dock="Top" Text="Room rules (ASHRAE 62.1 defaults; first match by name wins)" Style="{StaticResource SectionTitle}" Margin="0,0,0,6" />
+                            <DataGrid ItemsSource="{Binding RoomRules}">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Room type" Binding="{Binding Name}" Width="*" />
+                                    <DataGridTextColumn Header="L/s·person" Binding="{Binding PeopleRateLps}" Width="70" />
+                                    <DataGridTextColumn Header="L/s·m²" Binding="{Binding AreaRateLpsM2}" Width="55" />
+                                    <DataGridTextColumn Header="People /100 m²" Binding="{Binding OccupantsPer100M2}" Width="90" />
+                                    <DataGridTextColumn Header="Supply L/s·m²" Binding="{Binding CoolingSupplyLpsM2}" Width="85" />
+                                    <DataGridTextColumn Header="Exhaust L/s·m²" Binding="{Binding ExhaustLpsM2}" Width="90" />
+                                    <DataGridTextColumn Header="Basis" Binding="{Binding Basis}" Width="2*" />
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </DockPanel>
+                    </Grid>
+                </DockPanel>
+            </TabItem>
+            <TabItem Header="From a DWG drawing">
                 <DockPanel>
                     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
@@ -76,7 +128,7 @@
                 </DockPanel>
             </TabItem>
 
-            <TabItem Header="2 · Rules">
+            <TabItem Header="Drawing rules">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="3*" />
@@ -138,7 +190,7 @@
                 </Grid>
             </TabItem>
 
-            <TabItem Header="3 · Build plans">
+            <TabItem Header="Build plans">
                 <DockPanel>
                     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
                         <TextBlock Text="Level:" VerticalAlignment="Center" Style="{StaticResource Muted}" Margin="0,0,6,0" />

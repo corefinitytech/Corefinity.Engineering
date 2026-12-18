@@ -37,6 +37,12 @@ public interface IHvacBuilderService
 
     Task<CreatePlanOutcome> CreatePlanAsync(CreatePlanRequest request, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Designs the HVAC of every room in the model's latest catalog (its own and its linked models' rooms) and makes
+    /// one draft build plan per level (D-031). Nothing reaches Revit until each plan is approved and sent.
+    /// </summary>
+    Task<DesignOutcome> DesignFromRoomsAsync(ProjectId projectId, RevitModelId modelId, CancellationToken cancellationToken);
+
     Task<IReadOnlyList<BuildPlanView>> ListPlansAsync(ProjectId projectId, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<BuildItemView>> ListItemsAsync(BuildPlanId planId, CancellationToken cancellationToken);
@@ -192,6 +198,46 @@ internal sealed class HvacBuilderService(
         return new CreatePlanOutcome(plan.Id, summary, draft.Notes);
     }
 
+    public async Task<DesignOutcome> DesignFromRoomsAsync(ProjectId projectId, RevitModelId modelId, CancellationToken cancellationToken)
+    {
+        await RequireActiveProjectAsync(projectId, cancellationToken).ConfigureAwait(false);
+        var model = await models.FindAsync(modelId, cancellationToken).ConfigureAwait(false) ?? throw NotFoundException.For("Revit model", modelId);
+        if (model.ProjectId != projectId)
+        {
+            throw new DomainException("That Revit model belongs to another project.");
+        }
+
+        var record = await catalogs.LatestAsync(modelId, cancellationToken).ConfigureAwait(false)
+            ?? throw new DomainException("Request the catalog from Revit first: it carries the rooms of the model and of its linked models.");
+        var catalog = JsonSerializer.Deserialize<ModelCatalog>(record.Content, ContractJson.Options)!;
+        if (catalog.Rooms is not { Count: > 0 } rooms)
+        {
+            throw new DomainException("The model's catalog has no placed rooms. Link the architectural model (or place rooms), then request the catalog again.");
+        }
+
+        var (settings, missing) = HvacDesign.DesignRules.FromCatalog(catalog);
+        if (settings is null)
+        {
+            throw new DomainException(missing!);
+        }
+
+        var design = HvacDesign.HvacDesigner.Design(rooms, catalog.Levels, settings);
+        var hash = Convert.ToHexStringLower(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(record.Content)));
+        var now = clock.GetUtcNow();
+        var created = new List<BuildPlanId>();
+        foreach (var level in design.Levels)
+        {
+            var plan = BuildPlan.Create(projectId, model.Id, $"Design from rooms of '{model.Title}'", hash, level.LevelName, 0, 0, level.Items, currentUser.Name, now, level.ElevationMm);
+            plans.Add(plan);
+            created.Add(plan.Id);
+        }
+
+        var summary = $"HVAC design for '{model.Title}': {design.Notes[0]} {created.Count} draft plan(s), one per level. Review each, then Approve and Send.";
+        Audit(projectId, now, "build.design-created", model.Id.Value, summary.Length > 1000 ? summary[..1000] : summary);
+        await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return new DesignOutcome(summary, design.Rooms, [.. design.Levels.SelectMany(l => l.Notes)], created);
+    }
+
     public async Task<IReadOnlyList<BuildPlanView>> ListPlansAsync(ProjectId projectId, CancellationToken cancellationToken)
     {
         var list = await plans.ListByProjectAsync(projectId, cancellationToken).ConfigureAwait(false);
@@ -239,7 +285,8 @@ internal sealed class HvacBuilderService(
             plan.LevelName,
             [.. plan.Items.OrderBy(i => i.Sequence).Select(i => new BuildItemSpec(
                 i.ItemId, (BuildItemKind)(int)i.Kind, i.Tag, i.FamilyName, i.TypeName, i.SystemTypeName,
-                i.X, i.Y, i.X2, i.Y2, i.OffsetMm, i.RotationDegrees, i.WidthMm, i.HeightMm, i.DiameterMm))]);
+                i.X, i.Y, i.X2, i.Y2, i.OffsetMm, i.RotationDegrees, i.WidthMm, i.HeightMm, i.DiameterMm))],
+            plan.LevelElevationMm);
         plan.MarkSent(package.Header.PackageId, now);
         exchange.Send(RevitExchangeFolder.FileName(package.Header.ContractType, package.Header.PackageId), JsonSerializer.Serialize(package, ContractJson.Options));
         var summary = $"Sent build plan from {plan.DrawingName} to '{model.Title}': {Count(plan)}. Revit builds it when the model is open and Revit is idle; then press Receive.";

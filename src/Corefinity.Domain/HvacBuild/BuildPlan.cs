@@ -75,6 +75,9 @@ public sealed class BuildPlan : Entity<BuildPlanId>
 
     public double OriginYMm { get; private set; }
 
+    /// <summary>Set for a design from a linked building: Revit creates the level at this elevation if it is missing.</summary>
+    public double? LevelElevationMm { get; private set; }
+
     public BuildPlanStatus Status { get; private set; }
 
     public string CreatedBy { get; private set; }
@@ -105,7 +108,8 @@ public sealed class BuildPlan : Entity<BuildPlanId>
         double originYMm,
         IEnumerable<BuildItem> items,
         string createdBy,
-        DateTimeOffset at)
+        DateTimeOffset at,
+        double? levelElevationMm = null)
     {
         ArgumentNullException.ThrowIfNull(items);
         var plan = new BuildPlan(BuildPlanId.New())
@@ -117,6 +121,7 @@ public sealed class BuildPlan : Entity<BuildPlanId>
             LevelName = Guard.RequiredText(levelName, "Level", BuildRule.NameMaxLength),
             OriginXMm = Finite(originXMm, "Origin X"),
             OriginYMm = Finite(originYMm, "Origin Y"),
+            LevelElevationMm = levelElevationMm is { } elevation ? Finite(elevation, "Level elevation") : null,
             Status = BuildPlanStatus.Draft,
             CreatedBy = Guard.RequiredText(createdBy, "Created by", ByMaxLength),
             CreatedAtUtc = Guard.Utc(at, "Creation time"),
@@ -284,6 +289,56 @@ public sealed class BuildItem
             Y = Math.Round(y, 3),
             OffsetMm = rule.OffsetMm,
             RotationDegrees = Math.Round(((rotationDegrees % 360) + 360) % 360, 6),
+            Status = BuildItemStatus.Planned,
+        };
+    }
+
+    /// <summary>An item made by the HVAC designer rather than from a drawing rule.</summary>
+    public static BuildItem Designed(
+        int sequence,
+        BuildElementKind kind,
+        string? tag,
+        string source,
+        string? familyName,
+        string typeName,
+        string? systemTypeName,
+        double x,
+        double y,
+        double? x2,
+        double? y2,
+        double offsetMm,
+        double rotationDegrees,
+        double? widthMm,
+        double? heightMm)
+    {
+        if (kind == BuildElementKind.Duct && (x2 is null || y2 is null || Math.Abs(x2.Value - x) + Math.Abs(y2.Value - y) < 1))
+        {
+            throw new DomainException("A duct needs two different end points.");
+        }
+
+        if (kind != BuildElementKind.Duct && string.IsNullOrWhiteSpace(familyName))
+        {
+            throw new DomainException("Equipment and air terminals need a family.");
+        }
+
+        return new BuildItem
+        {
+            ItemId = Guid.NewGuid(),
+            Sequence = sequence,
+            Kind = kind,
+            Tag = Guard.OptionalText(tag, "Tag", TagMaxLength),
+            Source = Guard.RequiredText(source, "Source", BuildRule.NameMaxLength),
+            FamilyName = kind == BuildElementKind.Duct ? null : familyName,
+            TypeName = Guard.RequiredText(typeName, "Type", BuildRule.NameMaxLength),
+            SystemTypeName = kind == BuildElementKind.Duct ? systemTypeName : null,
+            X = Math.Round(x, 3),
+            Y = Math.Round(y, 3),
+            X2 = kind == BuildElementKind.Duct ? Math.Round(x2!.Value, 3) : null,
+            Y2 = kind == BuildElementKind.Duct ? Math.Round(y2!.Value, 3) : null,
+            OffsetMm = Math.Round(offsetMm, 1),
+            RotationDegrees = Math.Round(((rotationDegrees % 360) + 360) % 360, 6),
+            WidthMm = kind == BuildElementKind.Duct ? widthMm : null,
+            HeightMm = kind == BuildElementKind.Duct ? heightMm : null,
             Status = BuildItemStatus.Planned,
         };
     }

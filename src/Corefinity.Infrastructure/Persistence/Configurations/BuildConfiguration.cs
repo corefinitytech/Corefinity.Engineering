@@ -38,6 +38,7 @@ internal sealed class BuildPlanConfiguration : IEntityTypeConfiguration<BuildPla
         builder.Property(p => p.DrawingName).HasMaxLength(BuildPlan.NameMaxLength).IsRequired();
         builder.Property(p => p.DrawingHash).HasMaxLength(64).IsFixedLength().IsRequired();
         builder.Property(p => p.LevelName).HasMaxLength(BuildRule.NameMaxLength).IsRequired();
+        builder.Property(p => p.LevelElevationMm);
         builder.Property(p => p.CreatedBy).HasMaxLength(BuildPlan.ByMaxLength).IsRequired();
         builder.Property(p => p.ApprovedBy).HasMaxLength(BuildPlan.ByMaxLength);
         builder.Property(p => p.ResultMessage).HasMaxLength(BuildPlan.MessageMaxLength);

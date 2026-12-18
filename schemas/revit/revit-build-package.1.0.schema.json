@@ -30,6 +30,13 @@
       "items": {
         "$ref": "#/$defs/item"
       }
+    },
+    "levelElevationMm": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "description": "Elevation of the level to create when the model has no level named levelName (optional)."
     }
   },
   "$defs": {

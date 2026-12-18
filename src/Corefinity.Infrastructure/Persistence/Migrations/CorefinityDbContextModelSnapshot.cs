@@ -293,6 +293,9 @@ namespace Corefinity.Infrastructure.Persistence.Migrations
                         .HasMaxLength(260)
                         .HasColumnType("TEXT");
 
+                    b.Property<double?>("LevelElevationMm")
+                        .HasColumnType("REAL");
+
                     b.Property<string>("LevelName")
                         .IsRequired()
                         .HasMaxLength(256)

@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
 using Corefinity.Application.HvacBuild;
+using Corefinity.Application.HvacDesign;
 using Corefinity.Application.Integrations;
 using Corefinity.Desktop.Services;
 using Corefinity.Domain.HvacBuild;
@@ -119,6 +120,16 @@ public sealed partial class HvacBuilderViewModel(UseCaseRunner runner, ProjectCo
 
     [ObservableProperty]
     private string _planNotes = string.Empty;
+
+    [ObservableProperty]
+    private int _selectedTab;
+
+    [ObservableProperty]
+    private string _designInfo = "Reads the rooms of the selected model and of the models linked into it (request the catalog first), works out each room's air from editable ASHRAE 62.1 rules, lays out diffusers and grilles, puts a unit in each room and routes sized supply, return and exhaust ducts above the ceiling. Makes one draft build plan per level for you to review.";
+
+    public ObservableCollection<RoomDesign> DesignRooms { get; } = [];
+
+    public IReadOnlyList<RoomTypeRule> RoomRules { get; } = DesignRules.AshraeDefaults;
 
     public bool IsDuctRule => RuleKind?.Kind == BuildElementKind.Duct;
 
@@ -293,6 +304,62 @@ public sealed partial class HvacBuilderViewModel(UseCaseRunner runner, ProjectCo
         await LoadPlansAsync(outcome.PlanId).ConfigureAwait(true);
         PlanNotes = string.Join(Environment.NewLine, outcome.Notes);
         StatusMessage = outcome.Summary + " Review the items, then Approve.";
+    });
+
+    [RelayCommand]
+    private Task DesignAsync() => ExecuteAsync(async () =>
+    {
+        if (ProjectContext.Current is not { } project)
+        {
+            return;
+        }
+
+        if (SelectedModel is not { } model)
+        {
+            throw new Domain.Common.DomainException("Choose the Revit model to design in. It must have the architectural model linked (or rooms placed), and its catalog received.");
+        }
+
+        var outcome = await Runner.RunAsync<IHvacBuilderService, DesignOutcome>((s, ct) => s.DesignFromRoomsAsync(project.Id, model.Id, ct)).ConfigureAwait(true);
+        DesignRooms.Clear();
+        foreach (var room in outcome.Rooms)
+        {
+            DesignRooms.Add(room);
+        }
+
+        await LoadPlansAsync(outcome.PlanIds.Count > 0 ? outcome.PlanIds[0] : null).ConfigureAwait(true);
+        PlanNotes = string.Join(Environment.NewLine, outcome.Notes);
+        StatusMessage = outcome.Summary;
+    });
+
+    [RelayCommand]
+    private Task SendAllDraftsAsync() => ExecuteAsync(async () =>
+    {
+        if (ProjectContext.Current is not { } project)
+        {
+            return;
+        }
+
+        var drafts = Plans.Where(p => p.CanApprove).ToList();
+        if (drafts.Count == 0)
+        {
+            throw new Domain.Common.DomainException("There are no draft plans to approve.");
+        }
+
+        var levels = string.Join(", ", drafts.Select(p => p.LevelName));
+        if (!dialogs.Confirm("Approve and send all drafts", $"Approve and send {drafts.Count} draft plan(s) to Revit ({levels})? Revit builds them one after another, each level in its own undoable group."))
+        {
+            return;
+        }
+
+        foreach (var plan in drafts)
+        {
+            await Runner.RunAsync<IHvacBuilderService, string>((s, ct) => s.ApproveAsync(plan.Id, ct)).ConfigureAwait(true);
+            await Runner.RunAsync<IHvacBuilderService, string>((s, ct) => s.SendAsync(plan.Id, ct)).ConfigureAwait(true);
+        }
+
+        await LoadPlansAsync(null).ConfigureAwait(true);
+        StatusMessage = $"Sent {drafts.Count} plan(s) to Revit. When Revit has built them, press Receive from Revit to see each result.";
+        _ = project;
     });
 
     [RelayCommand(CanExecute = nameof(CanApprove))]

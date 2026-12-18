@@ -68,6 +68,8 @@ public sealed record CreatePlanRequest(ProjectId ProjectId, string DrawingPath, 
 
 public sealed record CreatePlanOutcome(BuildPlanId PlanId, string Summary, IReadOnlyList<string> Notes);
 
+public sealed record DesignOutcome(string Summary, IReadOnlyList<HvacDesign.RoomDesign> Rooms, IReadOnlyList<string> Notes, IReadOnlyList<BuildPlanId> PlanIds);
+
 public sealed record BuildPlanView(
     BuildPlanId Id,
     string DrawingName,

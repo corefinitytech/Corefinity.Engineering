@@ -119,6 +119,88 @@
         "minLength": 1,
         "maxLength": 256
       }
+    },
+    "rooms": {
+      "type": ["array", "null"],
+      "maxItems": 20000,
+      "description": "Placed rooms of the model and its linked models, in the host's coordinates (optional).",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "source",
+          "id",
+          "number",
+          "name",
+          "levelName",
+          "levelElevationMm",
+          "areaM2",
+          "heightMm",
+          "ceilingMm",
+          "outline"
+        ],
+        "properties": {
+          "source": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 260
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "number": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 256
+          },
+          "levelName": {
+            "type": "string",
+            "maxLength": 256
+          },
+          "levelElevationMm": {
+            "type": "number"
+          },
+          "areaM2": {
+            "type": "number",
+            "minimum": 0
+          },
+          "heightMm": {
+            "type": "number",
+            "minimum": 0
+          },
+          "ceilingMm": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "outline": {
+            "type": "array",
+            "maxItems": 2000,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "x",
+                "y"
+              ],
+              "properties": {
+                "x": {
+                  "type": "number"
+                },
+                "y": {
+                  "type": "number"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "$defs": {

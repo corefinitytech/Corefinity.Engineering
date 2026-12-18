@@ -1,0 +1,526 @@
+using System.Globalization;
+
+using Corefinity.Application.HvacBuild;
+using Corefinity.Contracts.Cad;
+using Corefinity.Contracts.Revit;
+using Corefinity.Domain.HvacBuild;
+
+namespace Corefinity.Application.HvacDesign;
+
+/// <summary>What the designer decided for one room.</summary>
+public sealed record RoomDesign(
+    string LevelName,
+    string Number,
+    string Name,
+    string RoomType,
+    double AreaM2,
+    double OutdoorAirLps,
+    double SupplyLps,
+    double ExhaustLps,
+    int SupplyTerminals,
+    int ReturnTerminals,
+    int ExhaustTerminals,
+    int Units,
+    string Note);
+
+/// <summary>The build items for one level. <see cref="ElevationMm"/> lets Revit create the level when missing.</summary>
+public sealed record LevelDesign(string LevelName, double ElevationMm, IReadOnlyList<BuildItem> Items, IReadOnlyList<string> Notes);
+
+public sealed record HvacDesignResult(IReadOnlyList<RoomDesign> Rooms, IReadOnlyList<LevelDesign> Levels, IReadOnlyList<string> Notes);
+
+/// <summary>
+/// Designs supply, return and exhaust air for every room of a building from its outline, ceiling height and type
+/// (D-031). Deterministic and explainable, one zone per room:
+/// 1. airflow from the room type rule (ASHRAE 62.1 outdoor air; supply the larger of that and a cooling estimate);
+/// 2. terminals on a grid aligned with the room, as many as the airflow needs and the spacing limits allow;
+/// 3. an air handling unit in the room, the smallest type that handles the room's supply air (more if one is not enough);
+/// 4. ducts above the ceiling as a fishbone: a trunk from the unit between the terminal rows, a branch along each
+///    column of terminals, every piece sized from the air it carries.
+/// The Revit add-in then places everything, joins the ducts with fittings and connects terminals and units.
+/// </summary>
+public static class HvacDesigner
+{
+    private const double LevelMatchToleranceMm = 100;
+    private const double ColumnToleranceMm = 100;
+    private const double UnitToTrunkMm = 1200;
+
+    public static HvacDesignResult Design(IReadOnlyList<CatalogRoom> rooms, IReadOnlyList<CatalogLevel> hostLevels, HvacDesignSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(rooms);
+        ArgumentNullException.ThrowIfNull(hostLevels);
+        ArgumentNullException.ThrowIfNull(settings);
+        var roomDesigns = new List<RoomDesign>();
+        var levels = new List<LevelDesign>();
+        var notes = new List<string>();
+        foreach (var group in rooms.GroupBy(r => Math.Round(r.LevelElevationMm / 10) * 10).OrderBy(g => g.Key))
+        {
+            var (levelName, elevation) = HostLevel(group.First(), hostLevels);
+            var items = new List<BuildItem>();
+            var levelNotes = new List<string>();
+            var sequence = 0;
+            foreach (var room in group.OrderBy(r => r.Number, StringComparer.Ordinal).ThenBy(r => r.Name, StringComparer.Ordinal))
+            {
+                roomDesigns.Add(DesignRoom(room, levelName, settings, items, levelNotes, ref sequence));
+            }
+
+            if (items.Count > 0)
+            {
+                levels.Add(new LevelDesign(levelName, elevation, items, levelNotes));
+            }
+        }
+
+        var served = roomDesigns.Count(r => r.SupplyTerminals + r.ExhaustTerminals > 0);
+        notes.Add(string.Create(CultureInfo.InvariantCulture,
+            $"{rooms.Count} room(s) on {levels.Count} level(s); {served} served. Outdoor air {roomDesigns.Sum(r => r.OutdoorAirLps):0} L/s, supply {roomDesigns.Sum(r => r.SupplyLps):0} L/s, exhaust {roomDesigns.Sum(r => r.ExhaustLps):0} L/s."));
+        return new HvacDesignResult(roomDesigns, levels, notes);
+    }
+
+    private static (string Name, double Elevation) HostLevel(CatalogRoom room, IReadOnlyList<CatalogLevel> hostLevels)
+    {
+        var match = hostLevels.Where(l => Math.Abs(l.ElevationMm - room.LevelElevationMm) <= LevelMatchToleranceMm)
+            .OrderBy(l => Math.Abs(l.ElevationMm - room.LevelElevationMm)).FirstOrDefault();
+        if (match is not null)
+        {
+            return (match.Name, match.ElevationMm);
+        }
+
+        var name = hostLevels.Any(l => string.Equals(l.Name, room.LevelName, StringComparison.Ordinal)) ? $"{room.LevelName} (linked)" : room.LevelName;
+        return (name, room.LevelElevationMm);
+    }
+
+    private static RoomDesign DesignRoom(CatalogRoom room, string levelName, HvacDesignSettings s, List<BuildItem> items, List<string> notes, ref int sequence)
+    {
+        var rule = DesignRules.Classify(room.Name, s.RoomTypes);
+        var label = $"{room.Number} {room.Name}".Trim();
+        RoomDesign Result(double oa, double supply, double exhaust, int st, int rt, int et, int units, string note) =>
+            new(levelName, room.Number, room.Name, rule.Name, room.AreaM2, Math.Round(oa, 0), Math.Round(supply, 0), Math.Round(exhaust, 0), st, rt, et, units, note);
+        if (!rule.Served)
+        {
+            return Result(0, 0, 0, 0, 0, 0, 0, "Not served.");
+        }
+
+        var people = rule.OccupantsPer100M2 * room.AreaM2 / 100;
+        var outdoor = (rule.PeopleRateLps * people) + (rule.AreaRateLpsM2 * room.AreaM2);
+        var supplyAir = Math.Max(outdoor, rule.CoolingSupplyLpsM2 * room.AreaM2);
+        var exhaustAir = rule.ExhaustLpsM2 * room.AreaM2;
+        var ceiling = room.CeilingMm is > 1800 and var c ? c : Math.Min(s.DefaultCeilingMm, Math.Max(2100, room.HeightMm - 600));
+        var frame = Frame.Of(room.Outline);
+        var outline = room.Outline.Select(frame.ToLocal).ToList();
+        var noteParts = new List<string>();
+        if (room.CeilingMm is null)
+        {
+            noteParts.Add(string.Create(CultureInfo.InvariantCulture, $"no ceiling found, {ceiling:0} mm assumed"));
+        }
+
+        // Supply terminals and the units that feed them.
+        var supplyPoints = supplyAir > 0 ? Grid(outline, supplyAir / s.Supply.CapacityLps, s) : [];
+        var unitCount = 0;
+        var returnCount = 0;
+        if (supplyPoints.Count > 0)
+        {
+            var largest = s.Equipment[^1];
+            var zones = (int)Math.Ceiling(supplyAir / largest.CapacityLps);
+            var spacing = Spacing(supplyPoints);
+            var flowPer = supplyAir / supplyPoints.Count;
+            var chunks = Chunk(supplyPoints, Math.Min(zones, supplyPoints.Count));
+            var returnPoints = exhaustAir > 0 ? [] : Pick(Shifted(supplyPoints, outline, spacing, s.WallClearanceMm), (int)Math.Ceiling(supplyAir * 0.9 / s.Return.CapacityLps));
+            returnCount = returnPoints.Count;
+            var supplyOffset = ceiling + 100 + (s.DuctHeightMm / 2);
+            var returnOffset = supplyOffset + s.DuctHeightMm + 100;
+            for (var z = 0; z < chunks.Count; z++)
+            {
+                var zone = chunks[z];
+                var zoneAir = flowPer * zone.Count;
+                var unit = s.Equipment.FirstOrDefault(e => e.CapacityLps >= zoneAir) ?? largest;
+                var fromMin = z % 2 == 0;
+                var supplyTrunkV = TrunkV(zone, spacing);
+                var zoneReturns = returnPoints.Where(p => p.X >= zone.Min(q => q.X) - (spacing / 2) - 1 && p.X <= zone.Max(q => q.X) + (spacing / 2) + 1).ToList();
+                var startU = fromMin ? zone.Min(p => p.X) - (spacing / 2) : zone.Max(p => p.X) + (spacing / 2);
+                var back = fromMin ? -1 : 1;
+                CadPoint[] candidates =
+                [
+                    new(startU + (back * UnitToTrunkMm), supplyTrunkV),
+                    new(startU + (back * 800), supplyTrunkV),
+                    new(startU, supplyTrunkV + 1000),
+                    new(startU, supplyTrunkV - 1000),
+                    new(startU + (back * 600), supplyTrunkV + 600),
+                    new(startU + (back * 600), supplyTrunkV - 600),
+                ];
+                var fits = candidates.Where(p => Inside(outline, p, 400) && supplyPoints.All(t => t.DistanceTo(p) > 700)).ToList();
+                var unitAt = fits.Count > 0 ? fits[0] : candidates[0];
+                if (fits.Count == 0)
+                {
+                    noteParts.Add("no room for the unit next to its trunk inside the room; check where it stands");
+                }
+
+                var tag = string.Create(CultureInfo.InvariantCulture, $"AHU-{Clean(room.Number, room.Name)}{(chunks.Count > 1 ? $"-{z + 1}" : string.Empty)}");
+                items.Add(BuildItem.Designed(++sequence, BuildElementKind.Equipment, tag, $"Design: {label}", unit.FamilyName, unit.TypeName, null,
+                    frame.ToWorld(unitAt).X, frame.ToWorld(unitAt).Y, null, null, 0, frame.Degrees, null, null));
+                unitCount++;
+                foreach (var p in zone)
+                {
+                    AddTerminal(items, ref sequence, s.Supply, label, frame, p, ceiling);
+                }
+
+                Fishbone(items, ref sequence, $"Design: {label} supply", s, s.SupplySystem, frame, zone, flowPer, supplyTrunkV, startU, fromMin, supplyOffset);
+                if (zoneReturns.Count > 0)
+                {
+                    var returnFlow = supplyAir * 0.9 / Math.Max(1, returnPoints.Count);
+                    foreach (var p in zoneReturns)
+                    {
+                        AddTerminal(items, ref sequence, s.Return, label, frame, p, ceiling);
+                    }
+
+                    var returnTrunkV = TrunkV(zoneReturns, spacing);
+                    Fishbone(items, ref sequence, $"Design: {label} return", s, s.ReturnSystem, frame, zoneReturns, returnFlow, returnTrunkV, startU, fromMin, returnOffset);
+                }
+            }
+
+            if (chunks.Count > 2)
+            {
+                noteParts.Add($"{chunks.Count} units in one room; check the middle ones connect to their own ducts");
+            }
+        }
+
+        // Exhaust grilles, ducted to an open end at the room edge for a fan or shaft.
+        var exhaustCount = 0;
+        if (exhaustAir > 0)
+        {
+            var exhaustPoints = supplyPoints.Count > 0
+                ? Pick(Shifted(supplyPoints, outline, Spacing(supplyPoints), s.WallClearanceMm), (int)Math.Ceiling(exhaustAir / s.Exhaust.CapacityLps))
+                : Grid(outline, exhaustAir / s.Exhaust.CapacityLps, s);
+            exhaustCount = exhaustPoints.Count;
+            if (exhaustCount > 0)
+            {
+                var spacing = Spacing(exhaustPoints);
+                var offset = ceiling + 100 + (s.DuctHeightMm * 1.5) + 100;
+                foreach (var p in exhaustPoints)
+                {
+                    AddTerminal(items, ref sequence, s.Exhaust, label, frame, p, ceiling);
+                }
+
+                Fishbone(items, ref sequence, $"Design: {label} exhaust", s, s.ExhaustSystem, frame, exhaustPoints, exhaustAir / exhaustCount, TrunkV(exhaustPoints, spacing),
+                    exhaustPoints.Min(p => p.X) - (spacing / 2), true, offset);
+                noteParts.Add("exhaust duct ends open at the room edge for a fan or shaft");
+            }
+        }
+
+        if (noteParts.Count > 0)
+        {
+            notes.Add($"{label}: {string.Join("; ", noteParts)}.");
+        }
+
+        return Result(outdoor, supplyAir, exhaustAir, supplyPoints.Count, returnCount, exhaustCount, unitCount, string.Join("; ", noteParts));
+    }
+
+    private static void AddTerminal(List<BuildItem> items, ref int sequence, TerminalChoice terminal, string label, Frame frame, CadPoint local, double ceiling)
+    {
+        var world = frame.ToWorld(local);
+        items.Add(BuildItem.Designed(++sequence, BuildElementKind.AirTerminal, null, $"Design: {label}", terminal.FamilyName, terminal.TypeName, null,
+            world.X, world.Y, null, null, ceiling, frame.Degrees, null, null));
+    }
+
+    /// <summary>
+    /// A trunk from the unit along the room's long axis between terminal rows, and a branch from it along each column
+    /// of terminals out to the farthest one. The add-in drops each end terminal from its branch end and taps the others.
+    /// </summary>
+    private static void Fishbone(List<BuildItem> items, ref int sequence, string source, HvacDesignSettings s, string system, Frame frame,
+        IReadOnlyList<CadPoint> terminals, double flowPerTerminal, double trunkV, double startU, bool fromMin, double offsetMm)
+    {
+        var segments = new List<(CadPoint A, CadPoint B, double Flow, bool Trunk)>();
+        var columns = Columns(terminals);
+        foreach (var column in columns)
+        {
+            var u = column.Average(p => p.X);
+            var above = column.Where(p => p.Y > trunkV + 1).ToList();
+            var below = column.Where(p => p.Y < trunkV - 1).ToList();
+            if (above.Count > 0)
+            {
+                segments.Add((new CadPoint(u, trunkV), new CadPoint(u, above.Max(p => p.Y)), above.Count * flowPerTerminal, false));
+            }
+
+            if (below.Count > 0)
+            {
+                segments.Add((new CadPoint(u, trunkV), new CadPoint(u, below.Min(p => p.Y)), below.Count * flowPerTerminal, false));
+            }
+        }
+
+        var farU = fromMin ? columns.Max(c => c.Average(p => p.X)) : columns.Min(c => c.Average(p => p.X));
+        var total = terminals.Count * flowPerTerminal;
+        segments.Add((new CadPoint(startU, trunkV), new CadPoint(farU, trunkV), total, true));
+
+        var trunkWidth = Width(total, s.TrunkVelocityMps, s);
+        var pieces = BuildPlanner.Split([.. segments.Select(x => (x.A, x.B))]);
+        foreach (var (a, b) in pieces)
+        {
+            if (a.DistanceTo(b) < BuildPlanner.MinimumDuctMm)
+            {
+                continue;
+            }
+
+            var owner = segments.First(x => OnSegment(x.A, x.B, a) && OnSegment(x.A, x.B, b));
+            var width = owner.Trunk ? trunkWidth : Math.Min(trunkWidth, Width(owner.Flow, s.BranchVelocityMps, s));
+            var wa = frame.ToWorld(a);
+            var wb = frame.ToWorld(b);
+            items.Add(BuildItem.Designed(++sequence, BuildElementKind.Duct, null, source, null, s.DuctTypeName, system,
+                wa.X, wa.Y, wb.X, wb.Y, offsetMm, 0, width, s.DuctHeightMm));
+        }
+    }
+
+    /// <summary>Rectangular width for the air at the velocity, at the settings' duct height, in 50 mm steps.</summary>
+    public static double Width(double flowLps, double velocityMps, HvacDesignSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        var metres = flowLps / 1000 / velocityMps / (settings.DuctHeightMm / 1000);
+        return Math.Clamp(Math.Ceiling(metres * 1000 / 50) * 50, 150, 1500);
+    }
+
+    /// <summary>
+    /// Terminal positions on a square grid aligned with the room, at least <c>needed</c> of them where the spacing limits
+    /// allow, kept off the walls.
+    /// </summary>
+    public static IReadOnlyList<CadPoint> Grid(IReadOnlyList<CadPoint> outline, double needed, HvacDesignSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(outline);
+        ArgumentNullException.ThrowIfNull(settings);
+        var count = Math.Max(1, (int)Math.Ceiling(needed - 1e-6));
+        var area = Math.Abs(SignedArea(outline));
+        var spacing = Math.Clamp(Math.Sqrt(area / count), settings.MinTerminalSpacingMm, settings.MaxTerminalSpacingMm);
+        List<CadPoint> points = [];
+        for (var attempt = 0; attempt < 12; attempt++)
+        {
+            points = GridAt(outline, spacing, Math.Min(settings.WallClearanceMm, spacing / 2));
+            if (points.Count >= count || spacing <= settings.MinTerminalSpacingMm)
+            {
+                break;
+            }
+
+            spacing = Math.Max(settings.MinTerminalSpacingMm, spacing * 0.9);
+        }
+
+        // Enough terminals for the air and for coverage at the largest spacing; no more (long corridors).
+        var coverage = (int)Math.Ceiling(area / (settings.MaxTerminalSpacingMm * settings.MaxTerminalSpacingMm));
+        if (points.Count > Math.Max(count, coverage))
+        {
+            points = Pick(points, Math.Max(count, coverage));
+        }
+
+        if (points.Count == 0)
+        {
+            var centre = Centroid(outline);
+            if (Inside(outline, centre, 0))
+            {
+                points.Add(centre);
+            }
+        }
+
+        return points;
+    }
+
+    private static List<CadPoint> GridAt(IReadOnlyList<CadPoint> outline, double spacing, double clearance)
+    {
+        var minX = outline.Min(p => p.X);
+        var maxX = outline.Max(p => p.X);
+        var minY = outline.Min(p => p.Y);
+        var maxY = outline.Max(p => p.Y);
+        var nx = Math.Max(1, (int)Math.Floor((maxX - minX) / spacing));
+        var ny = Math.Max(1, (int)Math.Floor((maxY - minY) / spacing));
+        var x0 = minX + (((maxX - minX) - ((nx - 1) * spacing)) / 2);
+        var y0 = minY + (((maxY - minY) - ((ny - 1) * spacing)) / 2);
+        var points = new List<CadPoint>();
+        for (var j = 0; j < ny; j++)
+        {
+            for (var i = 0; i < nx; i++)
+            {
+                var p = new CadPoint(Math.Round(x0 + (i * spacing), 1), Math.Round(y0 + (j * spacing), 1));
+                if (Inside(outline, p, clearance))
+                {
+                    points.Add(p);
+                }
+            }
+        }
+
+        return points;
+    }
+
+    private static List<CadPoint> Shifted(IReadOnlyList<CadPoint> points, IReadOnlyList<CadPoint> outline, double spacing, double clearance)
+    {
+        foreach (var (dx, dy) in new[] { (spacing / 2, 0.0), (-spacing / 2, 0.0), (0.0, spacing / 2), (0.0, -spacing / 2) })
+        {
+            var moved = points.Select(p => new CadPoint(p.X + dx, p.Y + dy)).Where(p => Inside(outline, p, Math.Min(clearance, spacing / 3))).ToList();
+            if (moved.Count > 0)
+            {
+                return moved;
+            }
+        }
+
+        return [];
+    }
+
+    /// <summary>Takes <paramref name="count"/> points spread evenly through the list.</summary>
+    private static List<CadPoint> Pick(List<CadPoint> points, int count)
+    {
+        if (points.Count <= count)
+        {
+            return points;
+        }
+
+        var ordered = points.OrderBy(p => p.X).ThenBy(p => p.Y).ToList();
+        return [.. Enumerable.Range(0, Math.Max(1, count)).Select(i => ordered[(int)Math.Floor((i + 0.5) * ordered.Count / count)])];
+    }
+
+    private static List<List<CadPoint>> Chunk(IReadOnlyList<CadPoint> points, int zones)
+    {
+        var ordered = points.OrderBy(p => p.X).ThenBy(p => p.Y).ToList();
+        var size = (int)Math.Ceiling(ordered.Count / (double)Math.Max(1, zones));
+        return [.. ordered.Chunk(size).Select(c => c.ToList())];
+    }
+
+    private static List<List<CadPoint>> Columns(IReadOnlyList<CadPoint> points)
+    {
+        var columns = new List<List<CadPoint>>();
+        foreach (var p in points.OrderBy(p => p.X))
+        {
+            if (columns.Count > 0 && Math.Abs(columns[^1][0].X - p.X) <= ColumnToleranceMm)
+            {
+                columns[^1].Add(p);
+            }
+            else
+            {
+                columns.Add([p]);
+            }
+        }
+
+        return columns;
+    }
+
+    /// <summary>The trunk runs between the two middle rows of terminals, never over a row.</summary>
+    private static double TrunkV(IReadOnlyList<CadPoint> points, double spacing)
+    {
+        var rows = points.Select(p => p.Y).OrderBy(y => y).Aggregate(new List<double>(), (acc, y) =>
+        {
+            if (acc.Count == 0 || y - acc[^1] > ColumnToleranceMm)
+            {
+                acc.Add(y);
+            }
+
+            return acc;
+        });
+        if (rows.Count == 1)
+        {
+            return rows[0] + (spacing / 2);
+        }
+
+        var m = rows.Count / 2;
+        return (rows[m - 1] + rows[m]) / 2;
+    }
+
+    private static double Spacing(IReadOnlyList<CadPoint> points)
+    {
+        var xs = points.Select(p => p.X).Distinct().OrderBy(x => x).ToList();
+        var ys = points.Select(p => p.Y).Distinct().OrderBy(y => y).ToList();
+        var gaps = xs.Zip(xs.Skip(1), (a, b) => b - a).Concat(ys.Zip(ys.Skip(1), (a, b) => b - a)).Where(g => g > ColumnToleranceMm).ToList();
+        return gaps.Count > 0 ? gaps.Min() : 3000;
+    }
+
+    private static bool OnSegment(CadPoint a, CadPoint b, CadPoint p)
+    {
+        var length = a.DistanceTo(b);
+        return Math.Abs(a.DistanceTo(p) + p.DistanceTo(b) - length) < 1;
+    }
+
+    private static string Clean(string number, string name)
+    {
+        var text = string.IsNullOrWhiteSpace(number) ? name : number;
+        return new string([.. text.Where(char.IsLetterOrDigit).Take(20)]);
+    }
+
+    internal static bool Inside(IReadOnlyList<CadPoint> polygon, CadPoint p, double clearance)
+    {
+        var inside = false;
+        for (int i = 0, j = polygon.Count - 1; i < polygon.Count; j = i++)
+        {
+            var a = polygon[i];
+            var b = polygon[j];
+            if ((a.Y > p.Y) != (b.Y > p.Y) && p.X < ((b.X - a.X) * (p.Y - a.Y) / (b.Y - a.Y)) + a.X)
+            {
+                inside = !inside;
+            }
+        }
+
+        if (!inside || clearance <= 0)
+        {
+            return inside;
+        }
+
+        for (int i = 0, j = polygon.Count - 1; i < polygon.Count; j = i++)
+        {
+            if (DistanceToSegment(p, polygon[j], polygon[i]) < clearance)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static double DistanceToSegment(CadPoint p, CadPoint a, CadPoint b)
+    {
+        var dx = b.X - a.X;
+        var dy = b.Y - a.Y;
+        var lengthSquared = (dx * dx) + (dy * dy);
+        var t = lengthSquared < 1e-9 ? 0 : Math.Clamp((((p.X - a.X) * dx) + ((p.Y - a.Y) * dy)) / lengthSquared, 0, 1);
+        return p.DistanceTo(new CadPoint(a.X + (t * dx), a.Y + (t * dy)));
+    }
+
+    private static double SignedArea(IReadOnlyList<CadPoint> polygon)
+    {
+        var sum = 0.0;
+        for (int i = 0, j = polygon.Count - 1; i < polygon.Count; j = i++)
+        {
+            sum += (polygon[j].X * polygon[i].Y) - (polygon[i].X * polygon[j].Y);
+        }
+
+        return sum / 2;
+    }
+
+    private static CadPoint Centroid(IReadOnlyList<CadPoint> polygon) => new(polygon.Average(p => p.X), polygon.Average(p => p.Y));
+
+    /// <summary>A frame aligned with the room's longest wall, so grids and ducts run parallel to the walls.</summary>
+    private sealed record Frame(double OriginX, double OriginY, double Angle)
+    {
+        public double Degrees => Math.Round(Angle * 180 / Math.PI, 4);
+
+        public static Frame Of(IReadOnlyList<CatalogPoint> outline)
+        {
+            var best = 0.0;
+            var angle = 0.0;
+            for (int i = 0, j = outline.Count - 1; i < outline.Count; j = i++)
+            {
+                var dx = outline[i].X - outline[j].X;
+                var dy = outline[i].Y - outline[j].Y;
+                var length = Math.Sqrt((dx * dx) + (dy * dy));
+                if (length > best)
+                {
+                    best = length;
+                    angle = Math.Atan2(dy, dx);
+                }
+            }
+
+            // Fold to (-45°, 45°] so the frame stays close to the model's axes.
+            var quarter = Math.PI / 2;
+            angle -= Math.Round(angle / quarter) * quarter;
+            return new Frame(outline.Average(p => p.X), outline.Average(p => p.Y), Math.Abs(angle) < 1e-4 ? 0 : angle);
+        }
+
+        public CadPoint ToLocal(CatalogPoint p)
+        {
+            var dx = p.X - OriginX;
+            var dy = p.Y - OriginY;
+            return new CadPoint((dx * Math.Cos(Angle)) + (dy * Math.Sin(Angle)), (-dx * Math.Sin(Angle)) + (dy * Math.Cos(Angle)));
+        }
+
+        public CadPoint ToWorld(CadPoint p) =>
+            new(OriginX + (p.X * Math.Cos(Angle)) - (p.Y * Math.Sin(Angle)), OriginY + (p.X * Math.Sin(Angle)) + (p.Y * Math.Cos(Angle)));
+    }
+}

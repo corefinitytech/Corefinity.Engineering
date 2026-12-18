@@ -178,6 +178,7 @@ internal sealed class ExchangeProcessor(string root)
         }
 
         var (levels, types, ducts, systems) = CatalogReader.Read(document);
+        var rooms = RoomReader.Read(document);
         var catalog = new ModelCatalog(
             new ContractHeader(BuildContractTypes.ModelCatalog, RevitContractTypes.Version, Guid.NewGuid(), request.Header.ProjectId, DateTimeOffset.UtcNow),
             request.Header.PackageId,
@@ -186,9 +187,10 @@ internal sealed class ExchangeProcessor(string root)
             levels,
             types,
             ducts,
-            systems);
+            systems,
+            rooms);
         Write(catalog.Header, JsonSerializer.Serialize(catalog, ContractJson.Options));
-        var line = $"{name}: catalog of '{document.Title}': {levels.Count} level(s), {types.Count} family type(s), {ducts.Count} duct type(s), {systems.Count} duct system(s)";
+        var line = $"{name}: catalog of '{document.Title}': {levels.Count} level(s), {types.Count} family type(s), {ducts.Count} duct type(s), {systems.Count} duct system(s), {rooms.Count} room(s)";
         AddinLog.Info(line);
         return line;
     }

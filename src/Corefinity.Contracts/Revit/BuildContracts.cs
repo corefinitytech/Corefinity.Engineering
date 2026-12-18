@@ -28,13 +28,15 @@ public enum BuildItemKind
 /// <summary>
 /// Elements to create in one model, on one level. Coordinates are millimetres from the model's internal origin;
 /// heights are above the level. All items are checked first (level, types, systems); if any check fails nothing is
-/// created. Otherwise everything is created in one transaction, or nothing is.
+/// created. Otherwise everything is created in one transaction, or nothing is. When the model has no level of that name
+/// and <see cref="LevelElevationMm"/> is given, the level is created at that elevation first.
 /// </summary>
 public sealed record BuildPackage(
     ContractHeader Header,
     RevitModelIdentity TargetModel,
     string LevelName,
-    IReadOnlyList<BuildItemSpec> Items);
+    IReadOnlyList<BuildItemSpec> Items,
+    double? LevelElevationMm = null);
 
 /// <summary>
 /// One element. Equipment and air terminals: <see cref="FamilyName"/> and <see cref="TypeName"/> of a loaded family,
@@ -81,12 +83,32 @@ public sealed record ModelCatalog(
     IReadOnlyList<CatalogLevel> Levels,
     IReadOnlyList<CatalogFamilyType> FamilyTypes,
     IReadOnlyList<CatalogDuctType> DuctTypes,
-    IReadOnlyList<string> DuctSystemTypes);
+    IReadOnlyList<string> DuctSystemTypes,
+    IReadOnlyList<CatalogRoom>? Rooms = null);
 
 public sealed record CatalogLevel(string Name, double ElevationMm);
 
 /// <summary>A loaded family type. <see cref="Category"/> is "Mechanical Equipment" or "Air Terminals".</summary>
 public sealed record CatalogFamilyType(string Category, string FamilyName, string TypeName, string Placement);
+
+/// <summary>
+/// A placed room of the model or of a linked model, in the host model's coordinates (millimetres from its internal
+/// origin). <see cref="Source"/> is "host" or the link's name. <see cref="Outline"/> is the outer boundary.
+/// <see cref="CeilingMm"/> is the lowest ceiling found in the room, above the room's level.
+/// </summary>
+public sealed record CatalogRoom(
+    string Source,
+    string Id,
+    string Number,
+    string Name,
+    string LevelName,
+    double LevelElevationMm,
+    double AreaM2,
+    double HeightMm,
+    double? CeilingMm,
+    IReadOnlyList<CatalogPoint> Outline);
+
+public sealed record CatalogPoint(double X, double Y);
 
 /// <summary><see cref="Shape"/> is Rectangular, Round or Oval.</summary>
 public sealed record CatalogDuctType(string Name, string Shape);

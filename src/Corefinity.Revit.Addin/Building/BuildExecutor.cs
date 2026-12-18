@@ -36,7 +36,7 @@ internal static class BuildExecutor
         // 1. Preconditions.
         var level = new FilteredElementCollector(document).OfClass(typeof(Level)).Cast<Level>()
             .FirstOrDefault(l => string.Equals(l.Name, package.LevelName, StringComparison.Ordinal));
-        if (level is null)
+        if (level is null && package.LevelElevationMm is null)
         {
             var names = new FilteredElementCollector(document).OfClass(typeof(Level)).Select(l => l.Name).Take(20);
             return Reject(package, $"The model has no level '{package.LevelName}'. Levels: {string.Join(", ", names)}.");
@@ -122,6 +122,17 @@ internal static class BuildExecutor
         // 2. One transaction for the elements, then one per equipment connection, grouped so Undo removes the build.
         using var group = new TransactionGroup(document, TransactionName);
         group.Start();
+        if (level is null)
+        {
+            // The plan names a level the model does not have yet (a design from a linked building): make it at the
+            // linked level's elevation, inside the group so Undo removes it with the build.
+            level = CreateLevel(document, package.LevelName, package.LevelElevationMm!.Value);
+            if (level is null)
+            {
+                return Fail(package, $"Revit did not create level '{package.LevelName}'; the model was not changed.");
+            }
+        }
+
         var failures = new OperationExecutor.FailureCollector();
         var created = new Dictionary<Guid, ElementId>();
         var itemErrors = new Dictionary<Guid, string>();
@@ -236,6 +247,25 @@ internal static class BuildExecutor
         AddinLog.Info(summary);
         var complete = built == package.Items.Count && results.All(r => r.Message.StartsWith("Created (", StringComparison.Ordinal));
         return (complete ? PackageOutcome.Completed : PackageOutcome.PartiallyCompleted, Truncate(summary, 8000), results);
+    }
+
+    private static Level? CreateLevel(Document document, string name, double elevationMm)
+    {
+        using var transaction = new Transaction(document, $"Corefinity: create level {name}");
+        if (transaction.Start() != TransactionStatus.Started)
+        {
+            return null;
+        }
+
+        var level = Level.Create(document, UnitUtils.ConvertToInternalUnits(elevationMm, UnitTypeId.Millimeters));
+        level.Name = name;
+        if (transaction.Commit() != TransactionStatus.Committed)
+        {
+            return null;
+        }
+
+        AddinLog.Info($"Created level '{name}' at {elevationMm} mm.");
+        return level;
     }
 
     private static ElementId PlaceInstance(Document document, Level level, FamilySymbol symbol, BuildItemSpec item)

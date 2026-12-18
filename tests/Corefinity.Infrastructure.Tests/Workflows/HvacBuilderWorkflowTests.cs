@@ -170,6 +170,45 @@ public sealed class HvacBuilderWorkflowTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Design_FromLinkedRooms_MakesOnePlanPerLevel_SentWithTheLevelElevation()
+    {
+        await Run(s => s.RequestCatalogAsync(_demo.Project.Id, CancellationToken.None));
+        var model = await _demo.ModelAsync();
+        static CatalogRoom Room(string number, string name, string level, double elevation, double x) =>
+            new("Arch.rvt", number, number, name, level, elevation, 120, 3500, 2700, [new(x, 0), new(x + 12000, 0), new(x + 12000, 10000), new(x, 10000)]);
+        var catalog = new ModelCatalog(
+            new ContractHeader(BuildContractTypes.ModelCatalog, RevitContractTypes.Version, Guid.NewGuid(), _demo.Project.Id.Value, _host.Clock.GetUtcNow()),
+            Guid.NewGuid(),
+            new RevitHost("2026", "26.0.4.409", "2026.0", "0.1.0"),
+            new RevitModelIdentity(DemoScenario.ModelGuid, "Tower A - MEP", null, false, null, 3),
+            [new CatalogLevel("Level 1", 0)],
+            [
+                new CatalogFamilyType("Mechanical Equipment", "M_Air Handling Unit - Split System - Vertical", "10", "OneLevelBased"),
+                new CatalogFamilyType("Air Terminals", "M_Supply Diffuser", "600 x 600", "OneLevelBased"),
+                new CatalogFamilyType("Air Terminals", "M_Return Diffuser", "600 x 600", "OneLevelBased"),
+            ],
+            [new CatalogDuctType("Radius Elbows / Tees", "Rectangular")],
+            ["Supply Air", "Return Air"],
+            [Room("101", "Office", "L1", 0, 0), Room("201", "Office", "L2", 4000, 0), Room("S1", "Stair", "L2", 4000, 20000)]);
+        RevitExchangeFolder.WriteAtomically(_demo.FromRevit, RevitExchangeFolder.FileName(catalog.Header.ContractType, catalog.Header.PackageId), JsonSerializer.Serialize(catalog, ContractJson.Options));
+        await _demo.ReceiveAsync();
+
+        var outcome = await Run(s => s.DesignFromRoomsAsync(_demo.Project.Id, model.Id, CancellationToken.None));
+
+        Assert.Equal(2, outcome.PlanIds.Count);
+        Assert.Equal(3, outcome.Rooms.Count);
+        var level2 = outcome.PlanIds[1];
+        await Run(s => s.ApproveAsync(level2, CancellationToken.None));
+        await Run(s => s.SendAsync(level2, CancellationToken.None));
+        var json = await File.ReadAllTextAsync(Assert.Single(Directory.GetFiles(_demo.ToRevit, "revit-build-package-*.json")), TestContext.Current.CancellationToken);
+        Assert.Empty(_host.Provider.GetRequiredService<IJsonSchemaValidator>().Validate(RevitContractSchemas.Get(BuildContractTypes.BuildPackage), json, 10));
+        var package = JsonSerializer.Deserialize<BuildPackage>(json, ContractJson.Options)!;
+        Assert.Equal(("L2", 4000d), (package.LevelName, package.LevelElevationMm));
+        Assert.Contains(package.Items, i => i.Kind == BuildItemKind.Equipment && i.Mark == "AHU-201");
+        Assert.Contains(package.Items, i => i.Kind == BuildItemKind.Duct);
+    }
+
+    [Fact]
     public async Task NotADrawing_IsRefused_AsAnInputFile()
     {
         var path = Path.Combine(_host.Root, "inputs", "plan.pdf");
