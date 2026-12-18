@@ -132,6 +132,9 @@ public sealed partial class HvacBuilderViewModel(UseCaseRunner runner, ProjectCo
 
     public ObservableCollection<RoomDesign> DesignRooms { get; } = [];
 
+    /// <summary>The last design checked against its standards.</summary>
+    public ObservableCollection<DesignCheck> DesignChecks { get; } = [];
+
     /// <summary>The project's design basis, edited on its own tab; its space types are the room rules.</summary>
     public DesignBasisEditor Basis { get; } = new();
 
@@ -341,6 +344,12 @@ public sealed partial class HvacBuilderViewModel(UseCaseRunner runner, ProjectCo
         foreach (var room in outcome.Rooms)
         {
             DesignRooms.Add(room);
+        }
+
+        DesignChecks.Clear();
+        foreach (var check in outcome.Checks)
+        {
+            DesignChecks.Add(check);
         }
 
         await LoadPlansAsync(outcome.PlanIds.Count > 0 ? outcome.PlanIds[0] : null).ConfigureAwait(true);

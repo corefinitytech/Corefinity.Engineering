@@ -17,7 +17,8 @@ internal sealed record SharedRoom(
     List<CadPoint> Return,
     double SupplyLps,
     double ReturnLps,
-    double OutdoorLps)
+    double OutdoorLps,
+    double DutyLps)
 {
     public string Key => Room.Number + "\n" + Room.Name;
 
@@ -68,7 +69,7 @@ internal static class Zoning
         var zones = new List<List<SharedRoom>>();
         foreach (var room in shared.Rooms.OrderBy(r => axis.ToLocal(Centre(r.Room)).X))
         {
-            if (zones.Count == 0 || zones[^1].Sum(r => r.SupplyLps) + room.SupplyLps > largest.CapacityLps)
+            if (zones.Count == 0 || zones[^1].Sum(r => r.DutyLps) + room.DutyLps > largest.CapacityLps)
             {
                 zones.Add([]);
             }
@@ -120,7 +121,7 @@ internal static class Zoning
             }
 
             var zoneSupply = zone.Sum(r => r.SupplyLps);
-            var unit = s.Equipment.FirstOrDefault(e => e.CapacityLps >= zoneSupply) ?? largest;
+            var unit = s.Equipment.FirstOrDefault(e => e.CapacityLps >= zone.Sum(r => r.DutyLps)) ?? largest;
             var trunk = DuctSizer.Size(zoneSupply, s.FrictionPaPerM, s.TrunkVelocityMps, s.DuctHeightMm).WidthMm;
             var gap = Math.Clamp((2.5 * trunk) + 600, HvacDesigner.UnitToTrunkMm, 3400);
             var uMin = supply.Min(p => p.P.X);
@@ -152,6 +153,7 @@ internal static class Zoning
             var world = frame.ToWorld(unitAt);
             items.Add(BuildItem.Designed(++sequence, BuildElementKind.Equipment, tag, $"Design: zone {tag}", unit.FamilyName, unit.TypeName, null,
                 world.X, world.Y, null, null, 0, Math.Round(rotation, 4), null, null));
+            HvacDesigner.Chose(tag, unit, zoneSupply, [.. zone.Select(r => (HvacDesigner.RoomKey(levelName, r.Room), 1.0))]);
             Tree(items, ref sequence, $"Design: {tag} supply main", s, s.SupplySystem, frame, root, v, supply, shared.SupplyCentre);
             if (returns.Count > 0)
             {
@@ -373,6 +375,7 @@ internal static class Zoning
             var (a, b) = pieces[e];
             var main = mains.Any(m => HvacDesigner.OnSegment(m.A, m.B, a) && HvacDesigner.OnSegment(m.A, m.B, b));
             var size = DuctSizer.Size(Math.Max(flow, smallest), s.FrictionPaPerM, main ? s.TrunkVelocityMps : s.BranchVelocityMps, s.DuctHeightMm);
+            HvacDesigner.Sized(source, Math.Max(flow, smallest), size, main);
             var wa = frame.ToWorld(a);
             var wb = frame.ToWorld(b);
             items.Add(BuildItem.Designed(++sequence, BuildElementKind.Duct, null, source, null, s.DuctTypeName, system,

@@ -31,7 +31,11 @@ public sealed record RoomDesign(
 /// <summary>The build items for one level. <see cref="ElevationMm"/> lets Revit create the level when missing.</summary>
 public sealed record LevelDesign(string LevelName, double ElevationMm, IReadOnlyList<BuildItem> Items, IReadOnlyList<string> Notes);
 
-public sealed record HvacDesignResult(IReadOnlyList<RoomDesign> Rooms, IReadOnlyList<LevelDesign> Levels, IReadOnlyList<string> Notes);
+public sealed record HvacDesignResult(IReadOnlyList<RoomDesign> Rooms, IReadOnlyList<LevelDesign> Levels, IReadOnlyList<string> Notes)
+{
+    /// <summary>The design checked against the standards it follows (see <see cref="DesignAudit"/>).</summary>
+    public IReadOnlyList<DesignCheck> Checks { get; init; } = [];
+}
 
 /// <summary>
 /// Designs supply, return and exhaust air for every room of a building from its outline, ceiling height and type
@@ -48,6 +52,24 @@ public sealed record HvacDesignResult(IReadOnlyList<RoomDesign> Rooms, IReadOnly
 public static class HvacDesigner
 {
     private const double LevelMatchToleranceMm = 100;
+
+    // What the design sized and chose, kept while Design runs (it is synchronous) for the audit.
+    [ThreadStatic]
+    private static List<SizedDuct>? t_ducts;
+
+    [ThreadStatic]
+    private static List<ChosenUnit>? t_units;
+
+    [ThreadStatic]
+    private static string? t_level;
+
+    internal static void Sized(string source, double flowLps, DuctSize size, bool trunk) =>
+        t_ducts?.Add(new SizedDuct(t_level ?? string.Empty, source, flowLps, size, trunk));
+
+    internal static void Chose(string tag, EquipmentChoice unit, double servedLps, IReadOnlyList<(string Key, double Share)> rooms) =>
+        t_units?.Add(new ChosenUnit(t_level ?? string.Empty, tag, unit.TypeName, unit.CapacityLps, servedLps, rooms));
+
+    internal static string RoomKey(string levelName, CatalogRoom room) => levelName + "\n" + room.Number + "\n" + room.Name;
     internal const double ColumnToleranceMm = 100;
     internal const double UnitToTrunkMm = 1200;
 
@@ -68,9 +90,20 @@ public static class HvacDesigner
         var levels = new List<LevelDesign>();
         var notes = new List<string>();
         var context = LoadContext.For(rooms, settings);
-        foreach (var group in rooms.GroupBy(r => Math.Round(r.LevelElevationMm / 10) * 10).OrderBy(g => g.Key))
+        t_ducts = [];
+        t_units = [];
+        var spans = new List<CatalogLevelSpan>();
+        var groups = rooms.GroupBy(r => Math.Round(r.LevelElevationMm / 10) * 10).OrderBy(g => g.Key).ToList();
+        for (var gi = 0; gi < groups.Count; gi++)
         {
+            var group = groups[gi];
             var (levelName, elevation) = HostLevel(group.First(), hostLevels);
+            t_level = levelName;
+            // The floor above as Revit reports it: the lowest room height on the level (split levels make the next
+            // level's elevation no guide).
+            var heights = group.Where(r => r.HeightMm > CeilingOf(r, settings)).Select(r => r.HeightMm).ToList();
+            spans.Add(new CatalogLevelSpan(levelName, group.First().LevelElevationMm, group.Max(r => CeilingOf(r, settings)),
+                heights.Count > 0 ? group.First().LevelElevationMm + heights.Min() : null));
             var items = new List<BuildItem>();
             var levelNotes = new List<string>();
             var sequence = 0;
@@ -108,7 +141,13 @@ public static class HvacDesigner
         notes.Add(loaded.Count > 0
             ? string.Create(CultureInfo.InvariantCulture, $"Cooling by RTS for {loaded.Count} room(s): room sensible {loaded.Sum(r => r.SensibleLoadW!.Value) / 1000:0.0} kW, coil {loaded.Sum(r => r.CoilLoadKw!.Value):0.0} kW ({loaded.Sum(r => r.CoilLoadKw!.Value) / 3.517:0.0} TR).{context.Note}")
             : $"Cooling loads not calculated: {context.Reason} Supply air is the space type's rate per m².");
-        return new HvacDesignResult(roomDesigns, levels, notes);
+        var checks = DesignAudit.Run(roomDesigns, levels, spans, settings, t_ducts, t_units);
+        t_ducts = null;
+        t_units = null;
+        t_level = null;
+        var failed = checks.Count(c => c.Outcome == CheckOutcome.Fail);
+        notes.Add($"Standards check: {checks.Count(c => c.Outcome == CheckOutcome.Pass)} passed, {failed} failed, {checks.Count(c => c.Outcome == CheckOutcome.NotChecked)} not checked (see the check list).");
+        return new HvacDesignResult(roomDesigns, levels, notes) { Checks = checks };
     }
 
     private static (string Name, double Elevation) HostLevel(CatalogRoom room, IReadOnlyList<CatalogLevel> hostLevels)
@@ -174,7 +213,10 @@ public static class HvacDesigner
         // The unit stands on the trunk's line behind its start, so keep that end of the room free of terminals: the gap
         // gives the unit's connection room for its elbows (1.25 duct sizes each) and a stub.
         var largest = s.Equipment[^1];
-        if (shared is not null && !rule.OwnUnit && supplyAir > 0 && supplyAir <= largest.CapacityLps)
+
+        // A unit must carry both the room's air and its coil load; its duty in supply air is the larger of the two.
+        var duty = Math.Max(supplyAir, load is null ? 0 : load.CoilW / 1000 / DesignAudit.KwPerTon * DesignAudit.LpsPerTon);
+        if (shared is not null && !rule.OwnUnit && supplyAir > 0 && duty <= largest.CapacityLps)
         {
             // Zoned: terminals and the room's own runs; the zone's unit and main ducts come after every room of the level.
             List<CadPoint> points = [.. Grid(outline, supplyAir / s.Supply.CapacityLps, s)];
@@ -195,7 +237,7 @@ public static class HvacDesigner
                     }
                 }
 
-                shared.Rooms.Add(new SharedRoom(room, rule, label, frame, points, sharedReturns, supplyAir, exhaustAir > 0 ? 0 : supplyAir * s.ReturnAirFraction, outdoor));
+                shared.Rooms.Add(new SharedRoom(room, rule, label, frame, points, sharedReturns, supplyAir, exhaustAir > 0 ? 0 : supplyAir * s.ReturnAirFraction, outdoor, duty));
             }
 
             var sharedExhaust = Exhaust(room, label, s, frame, outline, points, exhaustAir, ceiling, shared.ExhaustBottom, items, noteParts, ref sequence);
@@ -207,7 +249,7 @@ public static class HvacDesigner
             return Result(outdoor, supplyAir, exhaustAir, points.Count, sharedReturns.Count, sharedExhaust, 0, string.Join("; ", noteParts));
         }
 
-        var zones = Math.Max(1, (int)Math.Ceiling(supplyAir / largest.CapacityLps));
+        var zones = Math.Max(1, (int)Math.Ceiling(duty / largest.CapacityLps));
         var estimatedTrunk = DuctSizer.Size(Math.Min(supplyAir, largest.CapacityLps), s.FrictionPaPerM, s.TrunkVelocityMps, s.DuctHeightMm).WidthMm;
         var gap = Math.Max(UnitToTrunkMm, (2.5 * estimatedTrunk) + 600);
         var reserve = gap + UnitClearanceMm;
@@ -227,7 +269,8 @@ public static class HvacDesigner
             {
                 var zone = chunks[z];
                 var zoneAir = flowPer * zone.Count;
-                var unit = s.Equipment.FirstOrDefault(e => e.CapacityLps >= zoneAir) ?? largest;
+                var zoneDuty = supplyAir > 0 ? duty * zoneAir / supplyAir : zoneAir;
+                var unit = s.Equipment.FirstOrDefault(e => e.CapacityLps >= zoneDuty) ?? largest;
                 var fromMin = z % 2 == 0;
                 var supplyTrunkV = TrunkV(zone, spacing);
                 var back = fromMin ? -1 : 1;
@@ -244,6 +287,7 @@ public static class HvacDesigner
                 items.Add(BuildItem.Designed(++sequence, BuildElementKind.Equipment, tag, $"Design: {label}", unit.FamilyName, unit.TypeName, null,
                     frame.ToWorld(unitAt).X, frame.ToWorld(unitAt).Y, null, null, 0, frame.Degrees, null, null));
                 unitCount++;
+                Chose(tag, unit, zoneAir, [(RoomKey(levelName, room), supplyAir > 0 ? zoneAir / supplyAir : 1)]);
                 foreach (var p in zone)
                 {
                     AddTerminal(items, ref sequence, s.Supply, label, frame, p, ceiling);
@@ -371,7 +415,9 @@ public static class HvacDesigner
                 flow = terminals.Count(t => Math.Abs(t.X - a.X) <= ColumnToleranceMm && (up ? t.Y > mid.Y : t.Y < mid.Y)) * flowPerTerminal;
             }
 
-            sized.Add((a, b, DuctSizer.Size(Math.Max(flow, flowPerTerminal), s.FrictionPaPerM, owner.Trunk ? s.TrunkVelocityMps : s.BranchVelocityMps, s.DuctHeightMm)));
+            var size = DuctSizer.Size(Math.Max(flow, flowPerTerminal), s.FrictionPaPerM, owner.Trunk ? s.TrunkVelocityMps : s.BranchVelocityMps, s.DuctHeightMm);
+            Sized(source, Math.Max(flow, flowPerTerminal), size, owner.Trunk);
+            sized.Add((a, b, size));
         }
 
         if (sized.Count == 0)

@@ -247,6 +247,10 @@ public sealed class HvacDesignerTests
         Assert.Equal(1, Components(items, "Supply Air"));
         Assert.Equal(1, Components(items, "Return Air"));
         Assert.Contains(result.Notes, n => n.Contains("zoned", StringComparison.Ordinal));
+        Assert.Equal(CheckOutcome.Pass, result.Checks.Single(c => c.Standard.StartsWith("ASHRAE 62.1 §6.2.2", StringComparison.Ordinal)).Outcome);
+        Assert.Equal(CheckOutcome.Pass, result.Checks.Single(c => c.Check.StartsWith("Equal friction", StringComparison.Ordinal)).Outcome);
+        Assert.Equal(CheckOutcome.Pass, result.Checks.Single(c => c.Check.StartsWith("Each unit carries", StringComparison.Ordinal)).Outcome);
+        Assert.Contains(result.Checks, c => c.Outcome == CheckOutcome.NotChecked && c.Check.Contains("beams", StringComparison.Ordinal));
 
         // A piece joined at both ends is longer than its width, or the fittings on it cannot be built.
         var ducts = items.Where(i => i.Kind == BuildElementKind.Duct).ToList();

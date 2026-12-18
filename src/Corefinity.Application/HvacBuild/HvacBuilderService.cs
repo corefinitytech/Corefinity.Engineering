@@ -256,7 +256,7 @@ internal sealed class HvacBuilderService(
         var summary = $"HVAC design for '{model.Title}' on {basisNote}: {string.Join(" ", design.Notes)} {created.Count} draft plan(s), one per level. Review each, then Approve and Send.";
         Audit(projectId, now, "build.design-created", model.Id.Value, summary.Length > 1000 ? summary[..1000] : summary);
         await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        return new DesignOutcome(summary, design.Rooms, [.. design.Levels.SelectMany(l => l.Notes)], created);
+        return new DesignOutcome(summary, design.Rooms, [.. design.Levels.SelectMany(l => l.Notes)], created) { Checks = design.Checks };
     }
 
     public async Task<DesignBasisView> GetDesignBasisAsync(ProjectId projectId, CancellationToken cancellationToken)

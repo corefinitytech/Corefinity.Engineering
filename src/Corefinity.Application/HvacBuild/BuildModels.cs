@@ -71,7 +71,11 @@ public sealed record CreatePlanOutcome(BuildPlanId PlanId, string Summary, IRead
 /// <summary>A project's design basis and which saved revision it is (0 = the default, never saved).</summary>
 public sealed record DesignBasisView(HvacDesign.DesignBasisDocument Document, int Revision, string? UpdatedBy, DateTimeOffset? UpdatedAtUtc);
 
-public sealed record DesignOutcome(string Summary, IReadOnlyList<HvacDesign.RoomDesign> Rooms, IReadOnlyList<string> Notes, IReadOnlyList<BuildPlanId> PlanIds);
+public sealed record DesignOutcome(string Summary, IReadOnlyList<HvacDesign.RoomDesign> Rooms, IReadOnlyList<string> Notes, IReadOnlyList<BuildPlanId> PlanIds)
+{
+    /// <summary>The design checked against its standards.</summary>
+    public IReadOnlyList<HvacDesign.DesignCheck> Checks { get; init; } = [];
+}
 
 public sealed record BuildPlanView(
     BuildPlanId Id,

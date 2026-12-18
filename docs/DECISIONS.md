@@ -418,6 +418,13 @@ air terminals and route ducts, milestone by milestone, with Autodesk default fam
   and take-off leave room for the fittings; take-offs keep the main's width plus 300 mm apart.
 - **Revit:** each duct joint is its own transaction; a joint Revit refuses is rolled back alone and reported, and
   the rest of the level is kept. A unit's lead may be up to 4.5 m in plan.
+- **Unit duty:** a unit carries the larger of its rooms' supply air and their coil load read as supply air at the
+  basis convention of 400 cfm (188.8 L/s) per nominal ton; zones are grouped and units chosen on that duty.
+- **Standards check** (`DesignAudit`), shown beside the rooms: ASHRAE 62.1 §6.2.2 breathing-zone outdoor air per
+  room; Table 6.5 exhaust; equal friction and velocity limits per duct piece (from the flow each piece was sized
+  for); unit air and nominal cooling against the rooms served; ducts below the floor above (the rooms' height from
+  Revit) and inside the ceiling void when the basis gives one. Listed as not checked: 62.1 §6.2.5 multiple-zone
+  correction, beams and columns, fan static pressure, diffuser throw and noise, fire and smoke dampers.
 - Not included: ASHRAE 62.1 multiple-zone outdoor air correction (system ventilation efficiency), zoning by
   orientation or schedule, fan static pressure.
 
