@@ -163,7 +163,7 @@ public sealed class HvacBuilderWorkflowTests : IAsyncLifetime
 
         var outcome = await _demo.ReceiveAsync();
 
-        Assert.Contains("catalog of 'Tower A - MEP'", Assert.Single(outcome.Lines), StringComparison.Ordinal);
+        Assert.True(Assert.Single(outcome.Lines).Contains("catalog of 'Tower A - MEP'", StringComparison.Ordinal), outcome.Lines[0]);
         var view = await Run(s => s.GetCatalogAsync(model.Id, CancellationToken.None));
         Assert.Equal(["Level 1", "Level 2"], view!.Levels);
         Assert.Equal(["Return Air", "Supply Air"], view.DuctSystemTypes);

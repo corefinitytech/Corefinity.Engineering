@@ -321,9 +321,10 @@ public sealed partial class HvacBuilderViewModel(UseCaseRunner runner, ProjectCo
             return;
         }
 
-        var path = LinkModelPath.Trim().Trim('"');
-        await Runner.RunAsync<IHvacBuilderService, string>((s, ct) => s.RequestCatalogAsync(project.Id, [path], ct)).ConfigureAwait(true);
-        StatusMessage = $"Asked Revit to link {System.IO.Path.GetFileName(path)} into the active model (origin to origin) and send the catalog with its rooms. When Revit has answered, press Receive from Revit, then Design HVAC for every room.";
+        // Several models (architectural, structural) are separated by semicolons.
+        var paths = LinkModelPath.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(p => p.Trim('"')).ToList();
+        await Runner.RunAsync<IHvacBuilderService, string>((s, ct) => s.RequestCatalogAsync(project.Id, paths, ct)).ConfigureAwait(true);
+        StatusMessage = $"Asked Revit to link {string.Join(" and ", paths.Select(System.IO.Path.GetFileName))} into the active model (origin to origin) and send the catalog with its rooms. When Revit has answered, press Receive from Revit, then Design HVAC for every room.";
     });
 
     [RelayCommand]

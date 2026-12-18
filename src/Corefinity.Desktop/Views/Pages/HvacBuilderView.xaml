@@ -38,7 +38,7 @@
             <TabItem Header="Design from building">
                 <DockPanel>
                     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
-                        <TextBlock DockPanel.Dock="Left" Text="Architectural model to link (.rvt):" VerticalAlignment="Center" Style="{StaticResource Muted}" Margin="0,0,8,0" />
+                        <TextBlock DockPanel.Dock="Left" Text="Models to link (.rvt, separate with ;):" ToolTip="Full paths of the architectural model and, for beams, the structural model, separated by semicolons." VerticalAlignment="Center" Style="{StaticResource Muted}" Margin="0,0,8,0" />
                         <Button DockPanel.Dock="Right" Content="Link in Revit and read its rooms" Command="{Binding LinkModelCommand}" />
                         <TextBox Text="{Binding LinkModelPath, UpdateSourceTrigger=PropertyChanged}" VerticalContentAlignment="Center" Margin="0,0,8,0" />
                     </DockPanel>

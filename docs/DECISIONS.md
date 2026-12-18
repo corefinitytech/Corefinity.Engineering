@@ -428,6 +428,22 @@ air terminals and route ducts, milestone by milestone, with Autodesk default fam
 - Not included: ASHRAE 62.1 multiple-zone outdoor air correction (system ventilation efficiency), zoning by
   orientation or schedule, fan static pressure.
 
+
+## D-034 Physical fit: ducts under the beams and the floor above — Accepted (requested by the owner, 2026-12-18)
+
+- **Inputs:** the add-in reads every beam (structural framing with a straight location line) of the model and of its
+  linked models, in host coordinates: centre line, soffit, top and width. The architectural and structural models are
+  linked together from the "Design from building" tab (paths separated by `;`). The catalog schema gains an optional
+  `beams` array.
+- **Space above the ceiling:** per level, the highest a duct top may reach is the lowest of: the floor above (the rooms'
+  height from Revit, less 50 mm), the soffit of any beam over the level's served rooms (less 50 mm) and the ceiling
+  void of the design basis. Ducts run in layers (supply, return, and exhaust where a room has exhaust) with the
+  terminal drop below and 100 mm between layers; the depth that fits becomes the level's duct depth limit and equal
+  friction widens the ducts to carry the same air. When even 150 mm does not fit, the plan says so on that level.
+- **Check:** every duct piece is tested against every beam it passes under (plan overlap of duct and beam widths, duct
+  top above the soffit); the standards check lists the clashes, or "not checked" when no beams were read.
+- Not included: penetrations through beams (sleeves need the structural engineer), columns, sprinkler mains and cable
+  trays, and routing around a clash in plan; ducts only get shallower.
 ---
 
 ## Open items carried from master context §18

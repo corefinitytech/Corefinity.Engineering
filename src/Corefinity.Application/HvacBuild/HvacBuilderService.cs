@@ -241,7 +241,7 @@ internal sealed class HvacBuilderService(
         }
 
         var basis = await GetDesignBasisAsync(projectId, cancellationToken).ConfigureAwait(false);
-        var design = HvacDesign.HvacDesigner.Design(rooms, catalog.Levels, basis.Document.Apply(fromCatalog));
+        var design = HvacDesign.HvacDesigner.Design(rooms, catalog.Levels, basis.Document.Apply(fromCatalog), catalog.Beams);
         var hash = Convert.ToHexStringLower(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(record.Content)));
         var now = clock.GetUtcNow();
         var created = new List<BuildPlanId>();

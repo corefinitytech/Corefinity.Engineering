@@ -48,8 +48,8 @@ Milestone 8:
   is the space type's rate per m². The RTS series default to no thermal storage (conservative) until the engineer
   enters the Chapter 18 series; no infiltration, schedules, shading or heating loads; true north relies on the
   model's project position; equipment capacity is read
-  from type names as nominal tons; ducts are sized by equal friction but not checked against beams, columns or the
-  ceiling void (the void depth is recorded, not yet used); duct pressure drop is not summed to a fan static
+  from type names as nominal tons; ducts are fitted under beams and the floor above by making them shallower
+  (D-034), never rerouted, and columns are not read; duct pressure drop is not summed to a fan static
   pressure; exhaust ducts end open. Zoning (D-033) groups rooms along each level by capacity only (not by orientation
   or use schedule), finds plant rooms by name, and does not apply the ASHRAE 62.1 multiple-zone outdoor air
   correction; mains and room runs share one height, so they are not checked for crossings; no central plant, risers

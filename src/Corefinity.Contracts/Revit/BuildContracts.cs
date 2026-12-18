@@ -86,7 +86,15 @@ public sealed record ModelCatalog(
     IReadOnlyList<CatalogFamilyType> FamilyTypes,
     IReadOnlyList<CatalogDuctType> DuctTypes,
     IReadOnlyList<string> DuctSystemTypes,
-    IReadOnlyList<CatalogRoom>? Rooms = null);
+    IReadOnlyList<CatalogRoom>? Rooms = null,
+    IReadOnlyList<CatalogBeam>? Beams = null);
+
+/// <summary>
+/// A beam (structural framing) of the model or of a linked model, in the host model's coordinates (millimetres): its
+/// centre line in plan, the elevation of its underside (soffit) and top, and its width. <see cref="Source"/> is "host"
+/// or the link's name. Ducts must pass below the soffit (or through a sleeve the structural engineer accepts).
+/// </summary>
+public sealed record CatalogBeam(string Source, double X1, double Y1, double X2, double Y2, double BottomMm, double TopMm, double WidthMm);
 
 public sealed record CatalogLevel(string Name, double ElevationMm);
 

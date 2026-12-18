@@ -28,7 +28,7 @@ public sealed class HvacDesignerTests
     {
         var a = angleDegrees * Math.PI / 180;
         CatalogPoint P(double u, double v) => new(x + (u * Math.Cos(a)) - (v * Math.Sin(a)), y + (u * Math.Sin(a)) + (v * Math.Cos(a)));
-        return new CatalogRoom("host", number, number, name, level == 0 ? "Level 1" : "Level 2", level, w * d / 1e6, 3500, ceiling, [P(0, 0), P(w, 0), P(w, d), P(0, d)]);
+        return new CatalogRoom("host", number, number, name, level == 0 ? "Level 1" : "Level 2", level, w * d / 1e6, 4500, ceiling, [P(0, 0), P(w, 0), P(w, d), P(0, d)]);
     }
 
     private static HvacDesignSettings Settings(ModelCatalog catalog)
@@ -273,6 +273,36 @@ public sealed class HvacDesignerTests
     }
 
     /// <summary>Duct runs of a system joined end to end (within 1 mm): 1 means every duct of it is one network.</summary>
+    [Fact]
+    public void Beams_LimitTheDuctDepth_AndTheDesignPassesTheClashCheck()
+    {
+        CatalogRoom[] rooms =
+        [
+            Room("C1", "Corridor", 30000, 2400) with { HeightMm = 4500 },
+            Room("101", "Office", 7000, 6000, 0, 2400) with { HeightMm = 4500 },
+            Room("102", "Office", 7000, 6000, 7500, 2400) with { HeightMm = 4500 },
+            Room("M1", "Mechanical Room", 5000, 6000, 30000, 0) with { HeightMm = 4500 },
+        ];
+        var catalog = Catalog(rooms);
+        var settings = Settings(catalog) with { Zoned = true };
+
+        // Beams every 7.5 m across the building, soffit 4000 mm: 4000 - 50 - 2700 - 350 - 2 x 100 = 700 mm for three layers.
+        CatalogBeam[] beams = [.. Enumerable.Range(0, 5).Select(i => new CatalogBeam("Structure", (i * 7500) + 3700, -500, (i * 7500) + 3700, 9000, 4000, 4600, 300))];
+        var result = HvacDesigner.Design(rooms, catalog.Levels, settings, beams);
+
+        var ducts = Assert.Single(result.Levels).Items.Where(i => i.Kind == BuildElementKind.Duct).ToList();
+        Assert.All(ducts, d => Assert.True(d.HeightMm <= 200, $"{d.Source}: {d.HeightMm} mm deep"));
+        Assert.Contains(result.Levels[0].Notes, n => n.Contains("beams", StringComparison.Ordinal));
+        Assert.Equal(CheckOutcome.Pass, result.Checks.Single(c => c.Check == "Ducts below the beams").Outcome);
+    }
+
+    [Fact]
+    public void WithoutBeams_TheClashCheckSaysItWasNotChecked()
+    {
+        var result = Design(Room("101", "Office", 7000, 6000));
+        Assert.Equal(CheckOutcome.NotChecked, result.Checks.Single(c => c.Check == "Ducts below the beams").Outcome);
+    }
+
     private static bool Near(double x1, double y1, double x2, double y2) => Math.Abs(x1 - x2) < 1 && Math.Abs(y1 - y2) < 1;
 
     private static int Components(IReadOnlyList<BuildItem> items, string system)

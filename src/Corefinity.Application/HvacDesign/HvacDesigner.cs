@@ -81,7 +81,8 @@ public static class HvacDesigner
     /// <summary>Height from the ceiling to the bottom of the lowest duct: room for the elbow that drops to each terminal.</summary>
     internal const double TerminalDropMm = 350;
 
-    public static HvacDesignResult Design(IReadOnlyList<CatalogRoom> rooms, IReadOnlyList<CatalogLevel> hostLevels, HvacDesignSettings settings)
+    public static HvacDesignResult Design(IReadOnlyList<CatalogRoom> rooms, IReadOnlyList<CatalogLevel> hostLevels, HvacDesignSettings settings,
+        IReadOnlyList<CatalogBeam>? beams = null)
     {
         ArgumentNullException.ThrowIfNull(rooms);
         ArgumentNullException.ThrowIfNull(hostLevels);
@@ -102,22 +103,28 @@ public static class HvacDesigner
             // The floor above as Revit reports it: the lowest room height on the level (split levels make the next
             // level's elevation no guide).
             var heights = group.Where(r => r.HeightMm > CeilingOf(r, settings)).Select(r => r.HeightMm).ToList();
-            spans.Add(new CatalogLevelSpan(levelName, group.First().LevelElevationMm, group.Max(r => CeilingOf(r, settings)),
-                heights.Count > 0 ? group.First().LevelElevationMm + heights.Min() : null));
+            var span = new CatalogLevelSpan(levelName, group.First().LevelElevationMm, group.Max(r => CeilingOf(r, settings)),
+                heights.Count > 0 ? group.First().LevelElevationMm + heights.Min() : null);
+            spans.Add(span);
+            var levelSettings = PhysicalFit.Fit(group.ToList(), span, beams ?? [], settings, out var fitNote);
             var items = new List<BuildItem>();
             var levelNotes = new List<string>();
+            if (fitNote is not null)
+            {
+                levelNotes.Add(fitNote);
+            }
             var sequence = 0;
             var levelRooms = group.OrderBy(r => r.Number, StringComparer.Ordinal).ThenBy(r => r.Name, StringComparer.Ordinal).ToList();
-            var shared = settings.Zoned ? new SharedLevel(SharedBottom(levelRooms, settings), settings.DuctHeightMm) : null;
+            var shared = levelSettings.Zoned ? new SharedLevel(SharedBottom(levelRooms, levelSettings), levelSettings.DuctHeightMm) : null;
             var first = roomDesigns.Count;
             foreach (var room in levelRooms)
             {
-                roomDesigns.Add(DesignRoom(room, levelName, settings, context, items, levelNotes, ref sequence, shared));
+                roomDesigns.Add(DesignRoom(room, levelName, levelSettings, context, items, levelNotes, ref sequence, shared));
             }
 
             if (shared is { Rooms.Count: > 0 })
             {
-                var servedBy = Zoning.Plan(levelName, levelRooms, shared, settings, items, levelNotes, ref sequence);
+                var servedBy = Zoning.Plan(levelName, levelRooms, shared, levelSettings, items, levelNotes, ref sequence);
                 for (var i = first; i < roomDesigns.Count; i++)
                 {
                     if (servedBy.TryGetValue(roomDesigns[i].Number + "\n" + roomDesigns[i].Name, out var tag))
@@ -141,7 +148,7 @@ public static class HvacDesigner
         notes.Add(loaded.Count > 0
             ? string.Create(CultureInfo.InvariantCulture, $"Cooling by RTS for {loaded.Count} room(s): room sensible {loaded.Sum(r => r.SensibleLoadW!.Value) / 1000:0.0} kW, coil {loaded.Sum(r => r.CoilLoadKw!.Value):0.0} kW ({loaded.Sum(r => r.CoilLoadKw!.Value) / 3.517:0.0} TR).{context.Note}")
             : $"Cooling loads not calculated: {context.Reason} Supply air is the space type's rate per m².");
-        var checks = DesignAudit.Run(roomDesigns, levels, spans, settings, t_ducts, t_units);
+        var checks = DesignAudit.Run(roomDesigns, levels, spans, settings, t_ducts, t_units, beams ?? []);
         t_ducts = null;
         t_units = null;
         t_level = null;

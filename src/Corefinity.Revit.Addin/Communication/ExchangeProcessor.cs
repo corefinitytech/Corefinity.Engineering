@@ -180,6 +180,7 @@ internal sealed class ExchangeProcessor(string root)
         var linked = ModelLinker.Link(document, request.LinkModelPaths ?? []);
         var (levels, types, ducts, systems) = CatalogReader.Read(document);
         var rooms = RoomReader.Read(document);
+        var beams = BeamReader.Read(document);
         var catalog = new ModelCatalog(
             new ContractHeader(BuildContractTypes.ModelCatalog, RevitContractTypes.Version, Guid.NewGuid(), request.Header.ProjectId, DateTimeOffset.UtcNow),
             request.Header.PackageId,
@@ -189,9 +190,10 @@ internal sealed class ExchangeProcessor(string root)
             types,
             ducts,
             systems,
-            rooms);
+            rooms,
+            beams);
         Write(catalog.Header, JsonSerializer.Serialize(catalog, ContractJson.Options));
-        var line = $"{name}: catalog of '{document.Title}': {levels.Count} level(s), {types.Count} family type(s), {ducts.Count} duct type(s), {systems.Count} duct system(s), {rooms.Count} room(s){(linked.Count > 0 ? $"; linked {string.Join(", ", linked)}" : string.Empty)}";
+        var line = $"{name}: catalog of '{document.Title}': {levels.Count} level(s), {types.Count} family type(s), {ducts.Count} duct type(s), {systems.Count} duct system(s), {rooms.Count} room(s), {beams.Count} beam(s){(linked.Count > 0 ? $"; linked {string.Join(", ", linked)}" : string.Empty)}";
         AddinLog.Info(line);
         return line;
     }

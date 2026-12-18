@@ -43,7 +43,7 @@ public static class DesignAudit
     internal const double LpsPerTon = 188.78;
 
     internal static IReadOnlyList<DesignCheck> Run(IReadOnlyList<RoomDesign> rooms, IReadOnlyList<LevelDesign> levels, IReadOnlyList<CatalogLevelSpan> spans,
-        HvacDesignSettings s, IReadOnlyList<SizedDuct> ducts, IReadOnlyList<ChosenUnit> units)
+        HvacDesignSettings s, IReadOnlyList<SizedDuct> ducts, IReadOnlyList<ChosenUnit> units, IReadOnlyList<Contracts.Revit.CatalogBeam> beams)
     {
         var checks = new List<DesignCheck>();
         Ventilation(rooms, s, checks);
@@ -51,9 +51,9 @@ public static class DesignAudit
         Ducts(ducts, s, checks);
         Units(rooms, units, checks);
         Void(levels, spans, s, checks);
+        Beams(levels, spans, beams, checks);
         checks.Add(new DesignCheck("ASHRAE 62.1 §6.2.5", "Outdoor air at the unit of a multiple-zone system (system ventilation efficiency)", CheckOutcome.NotChecked,
             "The unit's outdoor air is the sum of its rooms' outdoor air; the correction for the room with the highest outdoor-air fraction is not applied."));
-        checks.Add(new DesignCheck("Coordination", "Ducts clear of beams and columns", CheckOutcome.NotChecked, "The structure is not read yet."));
         checks.Add(new DesignCheck("ASHRAE Fundamentals, duct design", "Fan static pressure (sum of friction and fitting losses on the longest run)", CheckOutcome.NotChecked,
             "Friction per metre is checked; the total for the fan is not summed."));
         checks.Add(new DesignCheck("Manufacturer data / ASHRAE Fundamentals, room air distribution", "Diffuser throw and noise (NC)", CheckOutcome.NotChecked,
@@ -221,6 +221,45 @@ public static class DesignAudit
                 failures.Count == 0 ? CheckOutcome.Pass : CheckOutcome.Fail,
                 failures.Count == 0 ? $"{checkedLevels} level(s).{(voidDepth is null ? " The void depth is not in the design basis, so only the floor above is checked." : string.Empty)}" : string.Join("; ", failures.Take(5))));
         }
+    }
+
+    private static void Beams(IReadOnlyList<LevelDesign> levels, IReadOnlyList<CatalogLevelSpan> spans, IReadOnlyList<Contracts.Revit.CatalogBeam> beams, List<DesignCheck> checks)
+    {
+        if (beams.Count == 0)
+        {
+            checks.Add(new DesignCheck("Coordination (clash check)", "Ducts below the beams", CheckOutcome.NotChecked,
+                "No beams in the catalog: link the structural model with the architectural one (separate the paths with ;) and request the catalog again."));
+            return;
+        }
+
+        var clashes = new List<string>();
+        var pieces = 0;
+        foreach (var level in levels)
+        {
+            if (spans.FirstOrDefault(x => x.LevelName == level.LevelName) is not { } span)
+            {
+                continue;
+            }
+
+            var ceiling = span.ElevationMm + span.CeilingMm;
+            var roof = span.NextLevelMm is { } next ? next + 300 : ceiling + 3000;
+            var near = beams.Where(b => b.BottomMm > ceiling && b.BottomMm < roof).ToList();
+            foreach (var duct in level.Items.Where(i => i.Kind == BuildElementKind.Duct && i.X2 is not null && i.HeightMm is not null))
+            {
+                pieces++;
+                var top = span.ElevationMm + duct.OffsetMm + (duct.HeightMm!.Value / 2);
+                var hit = near.FirstOrDefault(b => top > b.BottomMm && PhysicalFit.Overlap(duct.X, duct.Y, duct.X2!.Value, duct.Y2!.Value, duct.WidthMm ?? 0, b));
+                if (hit is not null)
+                {
+                    clashes.Add(string.Create(CultureInfo.InvariantCulture, $"{level.LevelName}: {duct.Source} top {top - span.ElevationMm:0} mm, beam soffit {hit.BottomMm - span.ElevationMm:0} mm"));
+                }
+            }
+        }
+
+        checks.Add(new DesignCheck("Coordination (clash check)", "Ducts below the beams", clashes.Count == 0 ? CheckOutcome.Pass : CheckOutcome.Fail,
+            clashes.Count == 0
+                ? string.Create(CultureInfo.InvariantCulture, $"{pieces} duct piece(s) against {beams.Count} beam(s): none reaches a beam it passes under.")
+                : $"{clashes.Count} of {pieces} piece(s) reach a beam: {string.Join("; ", clashes.Distinct().Take(4))}"));
     }
 
     internal static string Key(RoomDesign room) => room.LevelName + "\n" + room.Number + "\n" + room.Name;
