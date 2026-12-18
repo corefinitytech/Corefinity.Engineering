@@ -99,6 +99,26 @@ public sealed class HvacDesignerTests
     }
 
     [Fact]
+    public void WithACompleteBasis_SupplyAirFollowsTheRoomsCoolingLoad()
+    {
+        var room = Room("301", "Office", 20000, 10000) with { Exposures = [new CatalogExposure(270, 70, 28)] };
+        var catalog = Catalog(room);
+        var basis = CoolingLoadTests.CompleteBasis();
+
+        var design = Assert.Single(HvacDesigner.Design([room], catalog.Levels, basis.Apply(Settings(catalog))).Rooms);
+        var load = Assert.IsType<RoomLoad>(design.Load);
+
+        Assert.Equal(Math.Round(Math.Max(85, load.SupplyLps(24, 13))), design.SupplyLps);
+        Assert.True(load.GlassSolarW > 0 && load.RoofW > 0, "west glass and the roof (no room above) carry load");
+        Assert.NotNull(design.CoilLoadKw);
+
+        // Without exterior walls reported, the per-m² rate is used and the room says nothing about loads.
+        var plain = Assert.Single(HvacDesigner.Design([Room("301", "Office", 20000, 10000)], catalog.Levels, basis.Apply(Settings(catalog))).Rooms);
+        Assert.Null(plain.Load);
+        Assert.Equal(1000, plain.SupplyLps);
+    }
+
+    [Fact]
     public void Terminals_StayInsideTheRoom_AwayFromTheWalls_EvenWhenTheRoomIsRotated()
     {
         var result = Design(Room("1", "Office", 15000, 9000, x: 50000, y: -20000, angleDegrees: 30));

@@ -96,7 +96,8 @@ public sealed record CatalogFamilyType(string Category, string FamilyName, strin
 /// <summary>
 /// A placed room of the model or of a linked model, in the host model's coordinates (millimetres from its internal
 /// origin). <see cref="Source"/> is "host" or the link's name. <see cref="Outline"/> is the outer boundary.
-/// <see cref="CeilingMm"/> is the lowest ceiling found in the room, above the room's level.
+/// <see cref="CeilingMm"/> is the lowest ceiling found in the room, above the room's level. <see cref="Exposures"/> are
+/// the room's exterior walls (for cooling loads); null when the add-in did not read them.
 /// </summary>
 public sealed record CatalogRoom(
     string Source,
@@ -108,9 +109,17 @@ public sealed record CatalogRoom(
     double AreaM2,
     double HeightMm,
     double? CeilingMm,
-    IReadOnlyList<CatalogPoint> Outline);
+    IReadOnlyList<CatalogPoint> Outline,
+    IReadOnlyList<CatalogExposure>? Exposures = null);
 
 public sealed record CatalogPoint(double X, double Y);
+
+/// <summary>
+/// One exterior wall of a room: the direction it faces (its outward normal, degrees clockwise from true north as far as
+/// the model's true north is set), its gross area over the room's height and the glazed area in it (windows hosted in
+/// it, or all of it for a curtain wall).
+/// </summary>
+public sealed record CatalogExposure(double AzimuthDeg, double WallAreaM2, double GlassAreaM2);
 
 /// <summary><see cref="Shape"/> is Rectangular, Round or Oval.</summary>
 public sealed record CatalogDuctType(string Name, string Shape);

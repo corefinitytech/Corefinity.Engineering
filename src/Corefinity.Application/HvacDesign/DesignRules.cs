@@ -50,7 +50,8 @@ public sealed record HvacDesignSettings(
     double MaxTerminalSpacingMm,
     double WallClearanceMm,
     double ReturnAirFraction = 0.9,
-    double MinUnitRoomM2 = 12);
+    double MinUnitRoomM2 = 12,
+    DesignBasisDocument? Basis = null);
 
 public static class DesignRules
 {

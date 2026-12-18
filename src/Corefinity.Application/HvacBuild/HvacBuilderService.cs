@@ -253,7 +253,7 @@ internal sealed class HvacBuilderService(
         }
 
         var basisNote = basis.Revision == 0 ? "the default design basis (not yet saved for this project)" : $"design basis revision {basis.Revision}";
-        var summary = $"HVAC design for '{model.Title}' on {basisNote}: {design.Notes[0]} {created.Count} draft plan(s), one per level. Review each, then Approve and Send.";
+        var summary = $"HVAC design for '{model.Title}' on {basisNote}: {string.Join(" ", design.Notes)} {created.Count} draft plan(s), one per level. Review each, then Approve and Send.";
         Audit(projectId, now, "build.design-created", model.Id.Value, summary.Length > 1000 ? summary[..1000] : summary);
         await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return new DesignOutcome(summary, design.Rooms, [.. design.Levels.SelectMany(l => l.Notes)], created);

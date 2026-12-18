@@ -8,6 +8,9 @@ using Corefinity.Domain.Common;
 
 namespace Corefinity.Desktop.ViewModels.Pages;
 
+/// <summary>A named 24-hour series to fill a series box with.</summary>
+public sealed record SeriesPreset(string Name, IReadOnlyList<double> Values);
+
 /// <summary>One editable row of the standards table.</summary>
 public sealed partial class StandardRow : ObservableObject
 {
@@ -123,6 +126,80 @@ public sealed partial class DesignBasisEditor : ObservableObject
     private string _climateSource = string.Empty;
 
     [ObservableProperty]
+    private string _longitude = string.Empty;
+
+    [ObservableProperty]
+    private string _utcOffset = string.Empty;
+
+    [ObservableProperty]
+    private string _designMonth = string.Empty;
+
+    [ObservableProperty]
+    private string _tauB = string.Empty;
+
+    [ObservableProperty]
+    private string _tauD = string.Empty;
+
+    [ObservableProperty]
+    private string _supplyAirTemperature = string.Empty;
+
+    [ObservableProperty]
+    private string _peopleSensible = string.Empty;
+
+    [ObservableProperty]
+    private string _peopleLatent = string.Empty;
+
+    [ObservableProperty]
+    private string _peopleRadiant = string.Empty;
+
+    [ObservableProperty]
+    private string _lightingRadiant = string.Empty;
+
+    [ObservableProperty]
+    private string _equipmentRadiant = string.Empty;
+
+    [ObservableProperty]
+    private string _absorptanceOverHo = string.Empty;
+
+    [ObservableProperty]
+    private string _groundReflectance = string.Empty;
+
+    [ObservableProperty]
+    private string _wallCts = string.Empty;
+
+    [ObservableProperty]
+    private string _roofCts = string.Empty;
+
+    [ObservableProperty]
+    private string _nonsolarRts = string.Empty;
+
+    [ObservableProperty]
+    private string _solarRts = string.Empty;
+
+    [ObservableProperty]
+    private string _loadSource = string.Empty;
+
+    [ObservableProperty]
+    private SeriesPreset? _wallPreset;
+
+    [ObservableProperty]
+    private SeriesPreset? _roofPreset;
+
+    [ObservableProperty]
+    private SeriesPreset? _nonsolarPreset;
+
+    [ObservableProperty]
+    private SeriesPreset? _solarPreset;
+
+    partial void OnWallPresetChanged(SeriesPreset? value) => ApplyPreset("wall", value);
+
+    partial void OnRoofPresetChanged(SeriesPreset? value) => ApplyPreset("roof", value);
+
+    partial void OnNonsolarPresetChanged(SeriesPreset? value) => ApplyPreset("nonsolar", value);
+
+    partial void OnSolarPresetChanged(SeriesPreset? value) => ApplyPreset("solar", value);
+
+    [ObservableProperty]
     private string _indoorCooling = string.Empty;
 
     [ObservableProperty]
@@ -214,6 +291,25 @@ public sealed partial class DesignBasisEditor : ObservableObject
         DailyRange = Text(basis.Climate.DailyRangeK);
         HeatingDryBulb = Text(basis.Climate.HeatingDryBulbC);
         ClimateSource = basis.Climate.Source;
+        Longitude = Text(basis.Climate.LongitudeDeg);
+        UtcOffset = Text(basis.Climate.UtcOffsetHours);
+        DesignMonth = Text(basis.Climate.DesignMonth);
+        TauB = Text(basis.Climate.TauB);
+        TauD = Text(basis.Climate.TauD);
+        var loads = basis.Loads ?? LoadBasis.Default;
+        SupplyAirTemperature = Text(loads.SupplyAirC);
+        PeopleSensible = Text(loads.PeopleSensibleW);
+        PeopleLatent = Text(loads.PeopleLatentW);
+        PeopleRadiant = Text(loads.PeopleRadiantFraction);
+        LightingRadiant = Text(loads.LightingRadiantFraction);
+        EquipmentRadiant = Text(loads.EquipmentRadiantFraction);
+        AbsorptanceOverHo = Text(loads.SurfaceAbsorptanceOverHo);
+        GroundReflectance = Text(loads.GroundReflectance);
+        WallCts = SeriesText(loads.WallCts);
+        RoofCts = SeriesText(loads.RoofCts);
+        NonsolarRts = SeriesText(loads.NonsolarRts);
+        SolarRts = SeriesText(loads.SolarRts);
+        LoadSource = loads.Source;
         IndoorCooling = Text(basis.Indoor.CoolingC);
         IndoorHumidity = Text(basis.Indoor.CoolingRhPercent);
         IndoorHeating = Text(basis.Indoor.HeatingC);
@@ -249,14 +345,69 @@ public sealed partial class DesignBasisEditor : ObservableObject
     public DesignBasisDocument ToDocument() => new(
         [.. Standards.Where(s => !string.IsNullOrWhiteSpace(s.Topic)).Select(s => new StandardReference(s.Topic.Trim(), s.Reference?.Trim() ?? string.Empty))],
         new SiteClimate(Location.Trim(), Optional(Latitude, "Latitude"), Optional(Elevation, "Elevation"), Optional(CoolingDryBulb, "Cooling dry bulb"),
-            Optional(CoolingWetBulb, "Cooling wet bulb"), Optional(DailyRange, "Daily range"), Optional(HeatingDryBulb, "Heating dry bulb"), ClimateSource.Trim()),
+            Optional(CoolingWetBulb, "Cooling wet bulb"), Optional(DailyRange, "Daily range"), Optional(HeatingDryBulb, "Heating dry bulb"), ClimateSource.Trim(),
+            Optional(Longitude, "Longitude"), Optional(UtcOffset, "Time zone"), Optional(DesignMonth, "Design month") is { } m ? (int)Math.Round(m) : null,
+            Optional(TauB, "τb"), Optional(TauD, "τd")),
         new IndoorConditions(Required(IndoorCooling, "Indoor cooling"), Required(IndoorHumidity, "Indoor humidity"), Required(IndoorHeating, "Indoor heating"), IndoorBasis.Trim()),
         new EnvelopeBasis(Optional(WallU, "Wall U"), Optional(RoofU, "Roof U"), Optional(GlassU, "Glass U"), Optional(GlassShgc, "Glass SHGC"), Optional(WindowToWall, "Window-to-wall"), EnvelopeSource.Trim()),
         new SystemBasis(SystemType, Required(ReturnAir, "Return air"), Required(SupplyTerminal, "Supply terminal"), Required(ReturnTerminal, "Return terminal"),
             Required(ExhaustTerminal, "Exhaust terminal"), Required(MinUnitRoom, "Smallest room with a unit")),
         new DuctBasis(Required(Friction, "Friction rate"), Required(TrunkVelocity, "Trunk velocity"), Required(BranchVelocity, "Branch velocity"), Required(MaxDuctHeight, "Largest duct depth"),
             Required(DefaultCeiling, "Default ceiling"), Optional(CeilingVoid, "Ceiling void"), DuctMaterial.Trim(), DuctConstruction.Trim()),
-        [.. SpaceTypes.Where(t => !string.IsNullOrWhiteSpace(t.Name)).Select(t => t.ToRule())]);
+        [.. SpaceTypes.Where(t => !string.IsNullOrWhiteSpace(t.Name)).Select(t => t.ToRule())],
+        new LoadBasis(Required(SupplyAirTemperature, "Supply air temperature"), Required(PeopleSensible, "Sensible heat per person"), Required(PeopleLatent, "Latent heat per person"),
+            Required(PeopleRadiant, "People radiant fraction"), Required(LightingRadiant, "Lighting radiant fraction"), Required(EquipmentRadiant, "Equipment radiant fraction"),
+            Required(AbsorptanceOverHo, "α/ho"), Required(GroundReflectance, "Ground reflectance"),
+            Series(WallCts, "Wall conduction time series"), Series(RoofCts, "Roof conduction time series"), Series(NonsolarRts, "Nonsolar radiant time series"), Series(SolarRts, "Solar radiant time series"),
+            LoadSource.Trim()));
+
+    /// <summary>Presets for a conduction or radiant series box.</summary>
+    public IReadOnlyList<SeriesPreset> SeriesPresets { get; } =
+    [
+        new("No storage (conservative)", LoadBasis.Instantaneous),
+        new("Heavy wall: brick, 25 mm insulation, block (Spitler et al. 1997)", LoadBasis.BrickInsulatedBlockWall),
+    ];
+
+    public void ApplyPreset(string target, SeriesPreset? preset)
+    {
+        if (preset is null)
+        {
+            return;
+        }
+
+        var text = SeriesText(preset.Values);
+        switch (target)
+        {
+            case "wall": WallCts = text; break;
+            case "roof": RoofCts = text; break;
+            case "nonsolar": NonsolarRts = text; break;
+            case "solar": SolarRts = text; break;
+        }
+    }
+
+    /// <summary>Percentages, the way the ASHRAE tables print them.</summary>
+    private static string SeriesText(IReadOnlyList<double> series) => string.Join(" ", series.Select(v => (v * 100).ToString("0.##", CultureInfo.InvariantCulture)));
+
+    /// <summary>24 numbers separated by spaces, commas or semicolons; percentages (summing to about 100) or fractions.</summary>
+    private static double[] Series(string text, string what)
+    {
+        var parts = text.Split([' ', ',', ';', '\t', '\r', '\n'], StringSplitOptions.RemoveEmptyEntries);
+        var values = new double[parts.Length];
+        for (var i = 0; i < parts.Length; i++)
+        {
+            if (!double.TryParse(parts[i], NumberStyles.Float, CultureInfo.InvariantCulture, out values[i]))
+            {
+                throw new DomainException($"{what}: '{parts[i]}' is not a number.");
+            }
+        }
+
+        if (values.Length != 24)
+        {
+            throw new DomainException($"{what}: enter 24 values (found {values.Length}).");
+        }
+
+        return values.Sum() > 1.5 ? [.. values.Select(v => v / 100)] : values;
+    }
 
     private static string Text(double? value) => value?.ToString("0.###", CultureInfo.CurrentCulture) ?? string.Empty;
 

@@ -44,8 +44,10 @@ Milestone 8:
 - An operation that is sent but never answered stays Executing until an engineer sets it aside.
 - Large models: snapshots stop at 20,000 elements; packages at 500 operations.
 - The add-in targets .NET 8 for Revit 2026.0; Revit 2026.5.1 and later move to .NET 10 (REVIT_INTEGRATION.md).
-- HVAC design (D-031, D-032): cooling airflow is still a rate per m² from the design basis, not a load calculation
-  (the basis already holds the climate, envelope and gains a load calculation needs); equipment capacity is read
+- HVAC design (D-031, D-032): cooling loads use RTS only when the design basis is complete; otherwise supply air
+  is the space type's rate per m². The RTS series default to no thermal storage (conservative) until the engineer
+  enters the Chapter 18 series; no infiltration, schedules, shading or heating loads; true north relies on the
+  model's project position; equipment capacity is read
   from type names as nominal tons; ducts are sized by equal friction but not checked against beams, columns or the
   ceiling void (the void depth is recorded, not yet used); duct pressure drop is not summed to a fan static
   pressure; exhaust ducts end open; one unit per room, no central plant, risers or shafts; only one system type;

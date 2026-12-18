@@ -71,6 +71,9 @@
                                     <DataGridTextColumn Header="Return" Binding="{Binding ReturnTerminals}" Width="55" />
                                     <DataGridTextColumn Header="Exhaust" Binding="{Binding ExhaustTerminals}" Width="60" />
                                     <DataGridTextColumn Header="Units" Binding="{Binding Units}" Width="45" />
+                                    <DataGridTextColumn Header="Room sensible W" Binding="{Binding SensibleLoadW}" Width="105" />
+                                    <DataGridTextColumn Header="Coil kW" Binding="{Binding CoilLoadKw}" Width="60" />
+                                    <DataGridTextColumn Header="Peak hour" Binding="{Binding PeakHour}" Width="70" />
                                     <DataGridTextColumn Header="Check" Binding="{Binding Note}" Width="300" />
                                 </DataGrid.Columns>
                             </DataGrid>
@@ -139,6 +142,7 @@
                                     </Grid.ColumnDefinitions>
                                     <Grid.RowDefinitions>
                                         <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
+                                        <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
                                     </Grid.RowDefinitions>
                                     <TextBlock Text="Location" Style="{StaticResource FieldLabel}" />
                                     <TextBox Grid.Column="1" Text="{Binding Location, UpdateSourceTrigger=PropertyChanged}" />
@@ -154,8 +158,18 @@
                                     <TextBox Grid.Row="5" Grid.Column="1" Text="{Binding DailyRange, UpdateSourceTrigger=PropertyChanged}" />
                                     <TextBlock Grid.Row="6" Text="Heating dry bulb, 99.6% (°C)" Style="{StaticResource FieldLabel}" />
                                     <TextBox Grid.Row="6" Grid.Column="1" Text="{Binding HeatingDryBulb, UpdateSourceTrigger=PropertyChanged}" />
-                                    <TextBlock Grid.Row="7" Text="Source" Style="{StaticResource FieldLabel}" />
-                                    <TextBox Grid.Row="7" Grid.Column="1" Text="{Binding ClimateSource, UpdateSourceTrigger=PropertyChanged}" TextWrapping="Wrap" />
+                                    <TextBlock Grid.Row="7" Text="Longitude (°, east +)" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Grid.Row="7" Grid.Column="1" Text="{Binding Longitude, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBlock Grid.Row="8" Text="Time zone (hours from UTC)" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Grid.Row="8" Grid.Column="1" Text="{Binding UtcOffset, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBlock Grid.Row="9" Text="Design month (1 to 12)" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Grid.Row="9" Grid.Column="1" Text="{Binding DesignMonth, UpdateSourceTrigger=PropertyChanged}" ToolTip="Empty: July in the northern hemisphere, January in the southern." />
+                                    <TextBlock Grid.Row="10" Text="Clear-sky τb (design month)" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Grid.Row="10" Grid.Column="1" Text="{Binding TauB, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBlock Grid.Row="11" Text="Clear-sky τd (design month)" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Grid.Row="11" Grid.Column="1" Text="{Binding TauD, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBlock Grid.Row="12" Text="Source" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Grid.Row="12" Grid.Column="1" Text="{Binding ClimateSource, UpdateSourceTrigger=PropertyChanged}" TextWrapping="Wrap" />
                                 </Grid>
 
                                 <TextBlock Text="Indoor design conditions" Style="{StaticResource SectionTitle}" Margin="0,0,0,6" />
@@ -199,6 +213,58 @@
                                     <TextBlock Grid.Row="5" Text="Source" Style="{StaticResource FieldLabel}" />
                                     <TextBox Grid.Row="5" Grid.Column="1" Text="{Binding EnvelopeSource, UpdateSourceTrigger=PropertyChanged}" TextWrapping="Wrap" />
                                 </Grid>
+
+                                <TextBlock Text="Cooling loads (Radiant Time Series)" Style="{StaticResource SectionTitle}" Margin="0,0,0,6" />
+                                <Grid Margin="0,0,0,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="210" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
+                                    </Grid.RowDefinitions>
+                                    <TextBlock Text="Supply air temperature (°C)" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Grid.Column="1" Text="{Binding SupplyAirTemperature, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBlock Grid.Row="1" Text="Per person, sensible (W)" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding PeopleSensible, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBlock Grid.Row="2" Text="Per person, latent (W)" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding PeopleLatent, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBlock Grid.Row="3" Text="Radiant fraction, people" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding PeopleRadiant, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBlock Grid.Row="4" Text="Radiant fraction, lighting" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding LightingRadiant, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBlock Grid.Row="5" Text="Radiant fraction, equipment" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Grid.Row="5" Grid.Column="1" Text="{Binding EquipmentRadiant, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBlock Grid.Row="6" Text="Surface α/ho (m²·K/W)" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Grid.Row="6" Grid.Column="1" Text="{Binding AbsorptanceOverHo, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBlock Grid.Row="7" Text="Ground reflectance" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Grid.Row="7" Grid.Column="1" Text="{Binding GroundReflectance, UpdateSourceTrigger=PropertyChanged}" />
+                                </Grid>
+                                <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,6"
+                                           Text="Time series: 24 values in percent, as printed in ASHRAE Fundamentals Chapter 18 for the construction and zone type. Pick a preset or paste a row." />
+                                <Grid Margin="0,0,0,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="210" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
+                                    </Grid.RowDefinitions>
+                                    <TextBlock Text="Wall conduction (CTS)" Style="{StaticResource FieldLabel}" />
+                                    <ComboBox Grid.Column="1" ItemsSource="{Binding SeriesPresets}" SelectedItem="{Binding WallPreset}" DisplayMemberPath="Name" Margin="0,0,0,4" />
+                                    <TextBox Grid.Row="1" Grid.ColumnSpan="2" Text="{Binding WallCts, UpdateSourceTrigger=PropertyChanged}" TextWrapping="Wrap" />
+                                    <TextBlock Grid.Row="2" Text="Roof conduction (CTS)" Style="{StaticResource FieldLabel}" />
+                                    <ComboBox Grid.Row="2" Grid.Column="1" ItemsSource="{Binding SeriesPresets}" SelectedItem="{Binding RoofPreset}" DisplayMemberPath="Name" Margin="0,0,0,4" />
+                                    <TextBox Grid.Row="3" Grid.ColumnSpan="2" Text="{Binding RoofCts, UpdateSourceTrigger=PropertyChanged}" TextWrapping="Wrap" />
+                                    <TextBlock Grid.Row="4" Text="Zone, nonsolar (RTS)" Style="{StaticResource FieldLabel}" />
+                                    <ComboBox Grid.Row="4" Grid.Column="1" ItemsSource="{Binding SeriesPresets}" SelectedItem="{Binding NonsolarPreset}" DisplayMemberPath="Name" Margin="0,0,0,4" />
+                                    <TextBox Grid.Row="5" Grid.ColumnSpan="2" Text="{Binding NonsolarRts, UpdateSourceTrigger=PropertyChanged}" TextWrapping="Wrap" />
+                                    <TextBlock Grid.Row="6" Text="Zone, solar (RTS)" Style="{StaticResource FieldLabel}" />
+                                    <ComboBox Grid.Row="6" Grid.Column="1" ItemsSource="{Binding SeriesPresets}" SelectedItem="{Binding SolarPreset}" DisplayMemberPath="Name" Margin="0,0,0,4" />
+                                    <TextBox Grid.Row="7" Grid.ColumnSpan="2" Text="{Binding SolarRts, UpdateSourceTrigger=PropertyChanged}" TextWrapping="Wrap" />
+                                    <TextBox Grid.Row="8" Grid.ColumnSpan="2" Text="{Binding LoadSource, UpdateSourceTrigger=PropertyChanged}" TextWrapping="Wrap" ToolTip="Where these values come from." />
+                                </Grid>
+                                <TextBlock Margin="0,0,0,14" />
 
                                 <TextBlock Text="System and terminals" Style="{StaticResource SectionTitle}" Margin="0,0,0,6" />
                                 <Grid Margin="0,0,0,14">

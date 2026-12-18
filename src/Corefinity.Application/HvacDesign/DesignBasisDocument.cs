@@ -8,6 +8,9 @@ public sealed record StandardReference(string Topic, string Reference);
 /// <summary>
 /// Outdoor design conditions for the site, from the ASHRAE Handbook—Fundamentals climatic design conditions (or the
 /// local code). Nothing is assumed: a value the engineer has not entered stays null and the design says so.
+/// Longitude is east positive and the time zone is the standard-time offset from UTC; τb and τd are the clear-sky
+/// optical depths for the design month from the same climatic data; the design month defaults to July (north) or
+/// January (south).
 /// </summary>
 public sealed record SiteClimate(
     string Location,
@@ -17,7 +20,12 @@ public sealed record SiteClimate(
     double? CoolingCoincidentWetBulbC,
     double? DailyRangeK,
     double? HeatingDryBulbC,
-    string Source);
+    string Source,
+    double? LongitudeDeg = null,
+    double? UtcOffsetHours = null,
+    int? DesignMonth = null,
+    double? TauB = null,
+    double? TauD = null);
 
 /// <summary>Indoor design conditions (ASHRAE 55 comfort range; the project's values).</summary>
 public sealed record IndoorConditions(double CoolingC, double CoolingRhPercent, double HeatingC, string Basis);
@@ -60,7 +68,8 @@ public sealed record DesignBasisDocument(
     EnvelopeBasis Envelope,
     SystemBasis System,
     DuctBasis Ducts,
-    IReadOnlyList<RoomTypeRule> SpaceTypes)
+    IReadOnlyList<RoomTypeRule> SpaceTypes,
+    LoadBasis? Loads = null)
 {
     public const string AirHandlingUnitPerZone = "Air handling unit per zone";
 
@@ -81,7 +90,8 @@ public sealed record DesignBasisDocument(
         new EnvelopeBasis(null, null, null, null, null, "Architect's specification, or the energy code's envelope limits for the climate zone"),
         new SystemBasis(AirHandlingUnitPerZone, 90, 180, 250, 200, 12),
         new DuctBasis(0.8, 7.5, 5, 400, 2700, null, "Galvanized steel", "SMACNA HVAC Duct Construction Standards"),
-        DesignRules.AshraeDefaults);
+        DesignRules.AshraeDefaults,
+        LoadBasis.Default);
 
     /// <summary>Problems that make the basis unusable; empty when it can be saved.</summary>
     public IReadOnlyList<string> Validate()
@@ -112,6 +122,12 @@ public sealed record DesignBasisDocument(
         Optional(Climate.CoolingCoincidentWetBulbC, 0, 40, "Cooling coincident wet bulb (°C)");
         Optional(Climate.DailyRangeK, 0, 30, "Daily range (K)");
         Optional(Climate.HeatingDryBulbC, -50, 30, "Heating design dry bulb (°C)");
+        Optional(Climate.LongitudeDeg, -180, 180, "Longitude (°, east +)");
+        Optional(Climate.UtcOffsetHours, -12, 14, "Time zone (hours from UTC)");
+        Optional(Climate.DesignMonth, 1, 12, "Design month");
+        Optional(Climate.TauB, 0.1, 1.5, "Clear-sky τb");
+        Optional(Climate.TauD, 1, 4, "Clear-sky τd");
+        problems.AddRange((Loads ?? LoadBasis.Default).Validate());
         if (Climate.CoolingDryBulbC is { } db && Climate.CoolingCoincidentWetBulbC is { } wb && wb > db)
         {
             problems.Add("The wet bulb cannot be above the dry bulb.");
@@ -173,6 +189,8 @@ public sealed record DesignBasisDocument(
         if (Climate.DailyRangeK is null) missing.Add("daily temperature range");
         if (Envelope.WallU is null || Envelope.RoofU is null) missing.Add("wall and roof U-values");
         if (Envelope.GlassU is null || Envelope.GlassShgc is null) missing.Add("glass U-value and SHGC");
+        if (Climate.LongitudeDeg is null || Climate.UtcOffsetHours is null) missing.Add("site longitude and time zone");
+        if (Climate.TauB is null || Climate.TauD is null) missing.Add("clear-sky optical depths τb and τd for the design month");
         return missing;
     }
 
@@ -193,6 +211,7 @@ public sealed record DesignBasisDocument(
             DefaultCeilingMm = Ducts.DefaultCeilingMm,
             ReturnAirFraction = System.ReturnAirPercent / 100,
             MinUnitRoomM2 = System.MinUnitRoomM2,
+            Basis = this,
         };
     }
 }

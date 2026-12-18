@@ -189,7 +189,7 @@ public sealed class HvacBuilderWorkflowTests : IAsyncLifetime
             ],
             [new CatalogDuctType("Radius Elbows / Tees", "Rectangular")],
             ["Supply Air", "Return Air"],
-            [Room("101", "Office", "L1", 0, 0), Room("201", "Office", "L2", 4000, 0), Room("S1", "Stair", "L2", 4000, 20000)]);
+            [Room("101", "Office", "L1", 0, 0) with { Exposures = [new CatalogExposure(180, 42, 12.5)] }, Room("201", "Office", "L2", 4000, 0), Room("S1", "Stair", "L2", 4000, 20000)]);
         RevitExchangeFolder.WriteAtomically(_demo.FromRevit, RevitExchangeFolder.FileName(catalog.Header.ContractType, catalog.Header.PackageId), JsonSerializer.Serialize(catalog, ContractJson.Options));
         await _demo.ReceiveAsync();
 

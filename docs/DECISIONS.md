@@ -377,6 +377,26 @@ air terminals and route ducts, milestone by milestone, with Autodesk default fam
   (0.09 mm), standard air; rectangular ducts through Huebscher's equivalent diameter. Trunks step down after each
   branch; every piece of a run shares one centre line so the deepest sits at the run's bottom. When the depth limit
   cannot carry the air at the design friction, the size says so.
+- **Cooling loads by the Radiant Time Series method** (ASHRAE Handbook—Fundamentals, nonresidential load chapter),
+  `HvacDesign.CoolingLoadCalculator`, run per room when the basis is complete and Revit reported the room's exterior
+  walls:
+  - Outdoor temperature each hour from the 0.4 % dry bulb and the daily range (ASHRAE fraction-of-range profile).
+  - Sun position and clear-sky beam and diffuse from the site's τb and τd for the design month (21st; July north,
+    January south unless set). Checked against ASHRAE's published noon values for Doha (2021 data, July).
+  - Sol-air temperature on each wall and the roof; conduction spread by conduction time series; glass conduction
+    and solar (SHGC at normal incidence, no interior shading); people, lighting and equipment at full value every
+    hour; radiant parts spread by the nonsolar or solar radiant time series. Radiant splits from Spitler, Fisher
+    and Pedersen (1997).
+  - **Series default to no storage** (conservative). The engineer enters the Chapter 18 series for the project; one
+    cited preset, a heavy brick wall (Spitler et al. 1997, wall type 10), is offered.
+  - Room supply air = max(outdoor air, sensible load ÷ (1.2072 × (room − supply temperature))). The coil load adds
+    room latent and the outdoor air's sensible and latent load (psychrometrics per ASHRAE, Hyland–Wexler).
+  - Not included: infiltration, schedules (diversity), interior shading, angle-dependent SHGC, heating loads.
+- **Exterior walls from Revit:** the add-in reports, per room, each boundary wall of exterior function (or curtain
+  wall): facing (outward normal, degrees from true north via the project's position angle), gross area over the
+  room's height, and the area of windows hosted in it along the segment (all of it for curtain walls). A room is
+  under the roof when no room of a higher level covers its centre. When the model has no windows at all, the basis's
+  window-to-wall ratio is used.
 
 ---
 

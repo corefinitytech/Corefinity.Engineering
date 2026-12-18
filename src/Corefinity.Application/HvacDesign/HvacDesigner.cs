@@ -21,7 +21,11 @@ public sealed record RoomDesign(
     int ReturnTerminals,
     int ExhaustTerminals,
     int Units,
-    string Note);
+    string Note,
+    double? SensibleLoadW = null,
+    double? CoilLoadKw = null,
+    int? PeakHour = null,
+    RoomLoad? Load = null);
 
 /// <summary>The build items for one level. <see cref="ElevationMm"/> lets Revit create the level when missing.</summary>
 public sealed record LevelDesign(string LevelName, double ElevationMm, IReadOnlyList<BuildItem> Items, IReadOnlyList<string> Notes);
@@ -31,7 +35,9 @@ public sealed record HvacDesignResult(IReadOnlyList<RoomDesign> Rooms, IReadOnly
 /// <summary>
 /// Designs supply, return and exhaust air for every room of a building from its outline, ceiling height and type
 /// (D-031). Deterministic and explainable, one zone per room:
-/// 1. airflow from the room type rule (ASHRAE 62.1 outdoor air; supply the larger of that and a cooling estimate);
+/// 1. airflow: ASHRAE 62.1 outdoor air; supply the larger of that and the air that removes the room's sensible
+///    cooling load (Radiant Time Series, when the design basis is complete and Revit reported the room's exterior
+///    walls), otherwise the space type's supply rate per m²;
 /// 2. terminals on a grid aligned with the room, as many as the airflow needs and the spacing limits allow;
 /// 3. an air handling unit in the room, the smallest type that handles the room's supply air (more if one is not enough);
 /// 4. ducts above the ceiling as a fishbone: a trunk from the unit between the terminal rows, a branch along each
@@ -60,6 +66,7 @@ public static class HvacDesigner
         var roomDesigns = new List<RoomDesign>();
         var levels = new List<LevelDesign>();
         var notes = new List<string>();
+        var context = LoadContext.For(rooms, settings);
         foreach (var group in rooms.GroupBy(r => Math.Round(r.LevelElevationMm / 10) * 10).OrderBy(g => g.Key))
         {
             var (levelName, elevation) = HostLevel(group.First(), hostLevels);
@@ -68,7 +75,7 @@ public static class HvacDesigner
             var sequence = 0;
             foreach (var room in group.OrderBy(r => r.Number, StringComparer.Ordinal).ThenBy(r => r.Name, StringComparer.Ordinal))
             {
-                roomDesigns.Add(DesignRoom(room, levelName, settings, items, levelNotes, ref sequence));
+                roomDesigns.Add(DesignRoom(room, levelName, settings, context, items, levelNotes, ref sequence));
             }
 
             if (items.Count > 0)
@@ -80,6 +87,10 @@ public static class HvacDesigner
         var served = roomDesigns.Count(r => r.SupplyTerminals + r.ExhaustTerminals > 0);
         notes.Add(string.Create(CultureInfo.InvariantCulture,
             $"{rooms.Count} room(s) on {levels.Count} level(s); {served} served. Outdoor air {roomDesigns.Sum(r => r.OutdoorAirLps):0} L/s, supply {roomDesigns.Sum(r => r.SupplyLps):0} L/s, exhaust {roomDesigns.Sum(r => r.ExhaustLps):0} L/s."));
+        var loaded = roomDesigns.Where(r => r.CoilLoadKw is not null).ToList();
+        notes.Add(loaded.Count > 0
+            ? string.Create(CultureInfo.InvariantCulture, $"Cooling by RTS for {loaded.Count} room(s): room sensible {loaded.Sum(r => r.SensibleLoadW!.Value) / 1000:0.0} kW, coil {loaded.Sum(r => r.CoilLoadKw!.Value):0.0} kW ({loaded.Sum(r => r.CoilLoadKw!.Value) / 3.517:0.0} TR).{context.Note}")
+            : $"Cooling loads not calculated: {context.Reason} Supply air is the space type's rate per m².");
         return new HvacDesignResult(roomDesigns, levels, notes);
     }
 
@@ -96,12 +107,14 @@ public static class HvacDesigner
         return (name, room.LevelElevationMm);
     }
 
-    private static RoomDesign DesignRoom(CatalogRoom room, string levelName, HvacDesignSettings s, List<BuildItem> items, List<string> notes, ref int sequence)
+    private static RoomDesign DesignRoom(CatalogRoom room, string levelName, HvacDesignSettings s, LoadContext context, List<BuildItem> items, List<string> notes, ref int sequence)
     {
         var rule = DesignRules.Classify(room.Name, s.RoomTypes);
         var label = $"{room.Number} {room.Name}".Trim();
+        RoomLoad? load = null;
         RoomDesign Result(double oa, double supply, double exhaust, int st, int rt, int et, int units, string note) =>
-            new(levelName, room.Number, room.Name, rule.Name, room.AreaM2, Math.Round(oa, 0), Math.Round(supply, 0), Math.Round(exhaust, 0), st, rt, et, units, note);
+            new(levelName, room.Number, room.Name, rule.Name, room.AreaM2, Math.Round(oa, 0), Math.Round(supply, 0), Math.Round(exhaust, 0), st, rt, et, units, note,
+                load?.SensibleW, load is null ? null : Math.Round(load.CoilW / 1000, 2), load?.PeakHour, load);
         if (!rule.Served)
         {
             return Result(0, 0, 0, 0, 0, 0, 0, "Not served.");
@@ -115,6 +128,12 @@ public static class HvacDesigner
         var people = rule.OccupantsPer100M2 * room.AreaM2 / 100;
         var outdoor = (rule.PeopleRateLps * people) + (rule.AreaRateLpsM2 * room.AreaM2);
         var supplyAir = Math.Max(outdoor, rule.CoolingSupplyLpsM2 * room.AreaM2);
+        if (rule.CoolingSupplyLpsM2 > 0 && context.Load(room, people, outdoor, rule) is { } calculated)
+        {
+            load = calculated;
+            var basis = s.Basis!;
+            supplyAir = Math.Max(outdoor, load.SupplyLps(basis.Indoor.CoolingC, (basis.Loads ?? LoadBasis.Default).SupplyAirC));
+        }
         var exhaustAir = rule.ExhaustLpsM2 * room.AreaM2;
         var ceiling = room.CeilingMm is > 1800 and var c ? c : Math.Min(s.DefaultCeilingMm, Math.Max(2100, room.HeightMm - 600));
         var frame = Frame.Of(room.Outline);
@@ -554,5 +573,90 @@ public static class HvacDesigner
 
         public CadPoint ToWorld(CadPoint p) =>
             new(OriginX + (p.X * Math.Cos(Angle)) - (p.Y * Math.Sin(Angle)), OriginY + (p.X * Math.Sin(Angle)) + (p.Y * Math.Cos(Angle)));
+    }
+}
+
+/// <summary>
+/// What every room's load calculation shares: the basis, whether it is complete, which rooms have the roof above them
+/// (no room of a higher level covers their centre) and whether the model has any glazing at all (if not, the basis's
+/// window-to-wall ratio is applied to exterior walls).
+/// </summary>
+internal sealed class LoadContext
+{
+    private readonly DesignBasisDocument? _basis;
+    private readonly HashSet<CatalogRoom> _underRoof = [];
+    private readonly bool _modelHasGlass;
+
+    private LoadContext(DesignBasisDocument? basis, string reason, bool modelHasGlass)
+    {
+        _basis = basis;
+        Reason = reason;
+        _modelHasGlass = modelHasGlass;
+    }
+
+    public string Reason { get; }
+
+    public string Note => _basis is null ? string.Empty : _modelHasGlass ? string.Empty : " The model has no windows; glass is the window-to-wall ratio of each exterior wall.";
+
+    public static LoadContext For(IReadOnlyList<CatalogRoom> rooms, HvacDesignSettings settings)
+    {
+        if (settings.Basis is not { } basis)
+        {
+            return new(null, "no design basis was given.", false);
+        }
+
+        var missing = CoolingLoadCalculator.Missing(basis);
+        if (missing.Count > 0)
+        {
+            return new(null, $"the design basis lacks {string.Join(", ", missing)}.", false);
+        }
+
+        if (rooms.All(r => r.Exposures is null))
+        {
+            return new(null, "Revit did not report the rooms' exterior walls (update the Corefinity add-in and request the catalog again).", false);
+        }
+
+        var context = new LoadContext(basis, string.Empty, rooms.Any(r => r.Exposures?.Any(e => e.GlassAreaM2 > 0) == true));
+        foreach (var room in rooms)
+        {
+            var centre = new CadPoint(room.Outline.Average(p => p.X), room.Outline.Average(p => p.Y));
+            if (!rooms.Any(o => o.LevelElevationMm > room.LevelElevationMm + 500 && Contains(o.Outline, centre)))
+            {
+                context._underRoof.Add(room);
+            }
+        }
+
+        return context;
+    }
+
+    public RoomLoad? Load(CatalogRoom room, double people, double outdoorAirLps, RoomTypeRule rule)
+    {
+        if (_basis is null || room.Exposures is null)
+        {
+            return null;
+        }
+
+        var wwr = (_basis.Envelope.WindowToWallPercent ?? 0) / 100;
+        var walls = room.Exposures.Select(e =>
+        {
+            var glass = _modelHasGlass ? e.GlassAreaM2 : e.WallAreaM2 * wwr;
+            return new LoadSurface(e.AzimuthDeg, Math.Max(0, e.WallAreaM2 - glass), glass);
+        }).ToList();
+        return CoolingLoadCalculator.Calculate(_basis, new RoomLoadInput(room.AreaM2, people, rule.LightingWM2, rule.EquipmentWM2, walls, _underRoof.Contains(room) ? room.AreaM2 : 0, outdoorAirLps));
+    }
+
+    private static bool Contains(IReadOnlyList<CatalogPoint> polygon, CadPoint p)
+    {
+        var inside = false;
+        for (int i = 0, j = polygon.Count - 1; i < polygon.Count; j = i++)
+        {
+            if ((polygon[i].Y > p.Y) != (polygon[j].Y > p.Y)
+                && p.X < ((polygon[j].X - polygon[i].X) * (p.Y - polygon[i].Y) / (polygon[j].Y - polygon[i].Y)) + polygon[i].X)
+            {
+                inside = !inside;
+            }
+        }
+
+        return inside;
     }
 }

@@ -198,6 +198,35 @@
                 }
               }
             }
+          },
+          "exposures": {
+            "type": ["array", "null"],
+            "maxItems": 500,
+            "description": "Exterior walls of the room: facing (degrees from true north), gross area and glazed area.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "azimuthDeg",
+                "wallAreaM2",
+                "glassAreaM2"
+              ],
+              "properties": {
+                "azimuthDeg": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 360
+                },
+                "wallAreaM2": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "glassAreaM2": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              }
+            }
           }
         }
       }
