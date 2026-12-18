@@ -168,6 +168,18 @@ public sealed class HvacDesignerTests
     }
 
     [Fact]
+    public void A_RoomNoSpaceTypeMatches_IsDesignedAsAnOffice_AndTheCheckSaysSo()
+    {
+        var result = Design(Room("1", "Office", 10000, 8000), Room("2", "Büro", 10000, 8000, x: 12000));
+        Assert.Equal(DesignRules.Unmatched.Name, result.Rooms.Single(r => r.Name == "Büro").RoomType);
+        var check = result.Checks.Single(c => c.Check.StartsWith("Every room has a space type", StringComparison.Ordinal));
+        Assert.Equal(CheckOutcome.Fail, check.Outcome);
+        Assert.Contains("1 of 2", check.Detail, StringComparison.Ordinal);
+        Assert.Contains("Büro", check.Detail, StringComparison.Ordinal);
+        Assert.DoesNotContain("Office,", check.Detail, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void A_TinySuppliedRoom_GetsNoUnitOfItsOwn_ButATinyExhaustRoomIsStillExhausted()
     {
         var result = Design(Room("P4", "Storage", 2500, 2000), Room("P2", "Machine RM", 2500, 2000));

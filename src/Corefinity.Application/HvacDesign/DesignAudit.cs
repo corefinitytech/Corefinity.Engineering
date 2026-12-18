@@ -46,6 +46,7 @@ public static class DesignAudit
         HvacDesignSettings s, IReadOnlyList<SizedDuct> ducts, IReadOnlyList<ChosenUnit> units, IReadOnlyList<Contracts.Revit.CatalogBeam> beams)
     {
         var checks = new List<DesignCheck>();
+        SpaceTypes(rooms, checks);
         Ventilation(rooms, s, checks);
         Exhaust(rooms, s, checks);
         Ducts(ducts, s, checks);
@@ -60,6 +61,22 @@ public static class DesignAudit
             "Needs the selected diffuser's catalogue data; spacing follows the design basis limits."));
         checks.Add(new DesignCheck("NFPA 90A / local fire code", "Fire and smoke dampers where ducts cross rated walls and floors", CheckOutcome.NotChecked, "Fire ratings are not read from the model."));
         return checks;
+    }
+
+    /// <summary>Every room must be given a space type by the design basis: a room no keyword matches is designed as an office, which may be wrong.</summary>
+    private static void SpaceTypes(IReadOnlyList<RoomDesign> rooms, List<DesignCheck> checks)
+    {
+        var unmatched = rooms.Where(r => r.RoomType == DesignRules.Unmatched.Name).ToList();
+        const string Check = "Every room has a space type from the design basis (its ventilation, exhaust and load rates)";
+        if (unmatched.Count == 0)
+        {
+            checks.Add(new DesignCheck("ASHRAE 62.1 Table 6.2.2.1", Check, CheckOutcome.Pass, string.Create(CultureInfo.InvariantCulture, $"{rooms.Count} room(s) matched.")));
+            return;
+        }
+
+        var names = unmatched.Select(r => r.Name).Distinct(StringComparer.OrdinalIgnoreCase).Take(12).ToList();
+        checks.Add(new DesignCheck("ASHRAE 62.1 Table 6.2.2.1", Check, CheckOutcome.Fail, string.Create(CultureInfo.InvariantCulture,
+            $"{unmatched.Count} of {rooms.Count} room(s) match no space type and were designed as offices: {string.Join(", ", names)}{(unmatched.Select(r => r.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() > names.Count ? ", ..." : string.Empty)}. Add their names to the space types' keywords in the design basis.")));
     }
 
     private static void Ventilation(IReadOnlyList<RoomDesign> rooms, HvacDesignSettings s, List<DesignCheck> checks)

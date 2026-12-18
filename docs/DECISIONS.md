@@ -420,7 +420,9 @@ air terminals and route ducts, milestone by milestone, with Autodesk default fam
   the rest of the level is kept. A unit's lead may be up to 4.5 m in plan.
 - **Unit duty:** a unit carries the larger of its rooms' supply air and their coil load read as supply air at the
   basis convention of 400 cfm (188.8 L/s) per nominal ton; zones are grouped and units chosen on that duty.
-- **Standards check** (`DesignAudit`), shown beside the rooms: ASHRAE 62.1 §6.2.2 breathing-zone outdoor air per
+- **Standards check** (`DesignAudit`), shown beside the rooms: every room matched to a space type of the basis (a
+  room no keyword matches is designed as an office and fails this check, so a model in another language or naming
+  scheme is caught, not silently designed as offices); ASHRAE 62.1 §6.2.2 breathing-zone outdoor air per
   room; Table 6.5 exhaust; equal friction and velocity limits per duct piece (from the flow each piece was sized
   for); unit air and nominal cooling against the rooms served; ducts below the floor above (the rooms' height from
   Revit) and inside the ceiling void when the basis gives one. Listed as not checked: 62.1 §6.2.5 multiple-zone
