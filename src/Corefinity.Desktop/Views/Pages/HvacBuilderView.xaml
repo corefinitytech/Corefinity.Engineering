@@ -51,7 +51,7 @@
                     </DockPanel>
                     <Grid>
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="3*" />
+                            <ColumnDefinition Width="5*" />
                             <ColumnDefinition Width="12" />
                             <ColumnDefinition Width="2*" />
                         </Grid.ColumnDefinitions>
@@ -61,8 +61,8 @@
                                 <DataGrid.Columns>
                                     <DataGridTextColumn Header="Level" Binding="{Binding LevelName}" Width="110" />
                                     <DataGridTextColumn Header="Room" Binding="{Binding Number}" Width="60" />
-                                    <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="*" />
-                                    <DataGridTextColumn Header="Treated as" Binding="{Binding RoomType}" Width="*" />
+                                    <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="160" />
+                                    <DataGridTextColumn Header="Treated as" Binding="{Binding RoomType}" Width="150" />
                                     <DataGridTextColumn Header="m²" Binding="{Binding AreaM2, StringFormat=0}" Width="50" />
                                     <DataGridTextColumn Header="Outdoor L/s" Binding="{Binding OutdoorAirLps}" Width="80" />
                                     <DataGridTextColumn Header="Supply L/s" Binding="{Binding SupplyLps}" Width="75" />
@@ -71,7 +71,7 @@
                                     <DataGridTextColumn Header="Return" Binding="{Binding ReturnTerminals}" Width="55" />
                                     <DataGridTextColumn Header="Exhaust" Binding="{Binding ExhaustTerminals}" Width="60" />
                                     <DataGridTextColumn Header="Units" Binding="{Binding Units}" Width="45" />
-                                    <DataGridTextColumn Header="Check" Binding="{Binding Note}" Width="2*" />
+                                    <DataGridTextColumn Header="Check" Binding="{Binding Note}" Width="300" />
                                 </DataGrid.Columns>
                             </DataGrid>
                         </DockPanel>

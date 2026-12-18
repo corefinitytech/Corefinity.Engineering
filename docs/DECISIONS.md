@@ -320,6 +320,39 @@ air terminals and route ducts, milestone by milestone, with Autodesk default fam
   connection errors only when a transaction ends. A terminal under a duct run (not at its end) joins it with a tee.
 - Not done yet: sizing from airflow, and pipes.
 
+## D-031 HVAC design from the building: rooms → rules → designed plans → Revit — Accepted (requested by the owner, 2026-12-18)
+- **Why:** the owner judged the DWG builder (D-030) not enough: it only rebuilds what someone drew. The tool must
+  design the HVAC of any building whose inputs are given, large ones included. It is developed on Snowdon Towers and
+  will then be tried on a blind project.
+- **Input is the architectural model:** the catalog request can name `.rvt` files to link into the active (MEP)
+  model, origin to origin (`ModelLinker`, one transaction per link). The catalog then carries every placed room of
+  the model and its links (`RoomReader`): number, name, level and elevation, area, height, the outline (longest
+  boundary loop, host coordinates) and, where a ceiling stands in the room, its height.
+- **Design is a pure, explainable C# step** (`HvacDesign.HvacDesigner`, no AI, deterministic), one zone per room:
+  1. The room type is the first rule whose keyword is in the room name (`DesignRules.AshraeDefaults`, shown in the
+     app with its basis). Outdoor air = Rp × people + Ra × area (ASHRAE 62.1 ventilation rate procedure, Table
+     6.2.2.1 values; exhaust rates from Table 6.5). Supply air = the larger of outdoor air and a cooling rate per m²,
+     which is an **estimate** until loads are calculated. Stairs, lifts, shafts and outdoor spaces are not served.
+     Unmatched rooms are designed as offices and say so. Supplied rooms under 12 m² get no unit of their own.
+  2. Terminals on a square grid aligned with the room's longest wall, as many as the air needs at 180 L/s per
+     diffuser (spacing 1.8 to 4.5 m, 600 mm off the walls). Return grilles (90 % of supply) sit between them;
+     exhaust rooms get exhaust grilles instead.
+  3. A unit per room, the smallest type that handles its air; more when one is not enough. Capacity is read from
+     the first number of the type name as nominal tons at 189 L/s per ton — an assumption for families that carry
+     no airflow. One end of the room is kept free of terminals for the unit.
+  4. Ducts as a fishbone above the ceiling: a trunk from the unit between the middle terminal rows, a branch along
+     each column of terminals, split where they meet; every piece sized from the air it carries (trunk 5 m/s,
+     branch 4 m/s, 250 mm deep, widths in 50 mm steps). Supply 350 mm above the ceiling (room for the drop elbow),
+     return/exhaust 350 mm higher. Exhaust ducts end open for a fan or shaft and the room's note says so.
+- **Output reuses D-030:** one draft build plan per level, approved and sent as before (also all at once). A plan
+  carries the level elevation; Revit creates a missing level there (its own transaction). Revit places, joins and
+  connects exactly as for drawn plans.
+- **Defaults, not customer rules:** every rate is ASHRAE 62.1 or labelled an estimate, and editable in code; no Qatar
+  or customer requirement is assumed. QCS 2014 Section 22 governs HVAC in Qatar; whether and which edition of ASHRAE
+  62.1 it adopts is **not yet confirmed**.
+- Not done yet: load calculation, keeping ducts clear of beams and inside the ceiling void, central plant, risers
+  and shafts, editing rules in the app.
+
 ---
 
 ## Open items carried from master context §18

@@ -118,6 +118,17 @@ public sealed class HvacDesignerTests
     }
 
     [Fact]
+    public void A_TinySuppliedRoom_GetsNoUnitOfItsOwn_ButATinyExhaustRoomIsStillExhausted()
+    {
+        var result = Design(Room("P4", "Storage", 2500, 2000), Room("P2", "Machine RM", 2500, 2000));
+
+        var storage = result.Rooms.Single(r => r.Number == "P4");
+        Assert.Equal(0, storage.Units + storage.SupplyTerminals);
+        Assert.Contains("no unit of its own", storage.Note, StringComparison.Ordinal);
+        Assert.True(result.Rooms.Single(r => r.Number == "P2").ExhaustTerminals > 0);
+    }
+
+    [Fact]
     public void A_LargeRoom_IsSplit_IntoUnitsTheFamilyCanHandle()
     {
         // 1500 m² retail at 6 L/s·m² = 9000 L/s; the largest unit ("10" → 1888 L/s) needs five of them.

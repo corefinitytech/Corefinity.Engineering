@@ -44,6 +44,9 @@ public static class HvacDesigner
     private const double ColumnToleranceMm = 100;
     private const double UnitToTrunkMm = 1200;
 
+    /// <summary>Supplied rooms smaller than this get no unit of their own.</summary>
+    private const double MinUnitRoomM2 = 12;
+
     /// <summary>Clear space kept between a unit and the room's wall.</summary>
     private const double UnitClearanceMm = 1200;
 
@@ -103,6 +106,11 @@ public static class HvacDesigner
         if (!rule.Served)
         {
             return Result(0, 0, 0, 0, 0, 0, 0, "Not served.");
+        }
+
+        if (rule.ExhaustLpsM2 <= 0 && room.AreaM2 < MinUnitRoomM2)
+        {
+            return Result(0, 0, 0, 0, 0, 0, 0, string.Create(CultureInfo.InvariantCulture, $"Smaller than {MinUnitRoomM2} m²: no unit of its own; serve it from a neighbouring room or by transfer air."));
         }
 
         var people = rule.OccupantsPer100M2 * room.AreaM2 / 100;

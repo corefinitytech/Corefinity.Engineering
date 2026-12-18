@@ -86,6 +86,14 @@ whose `CreationGUID` matches the package; otherwise they are rejected, not queue
 
 Build packages apply only to the open document whose `CreationGUID` matches; catalog requests read the active one.
 
+## HVAC design from the building (D-031)
+
+| Piece | What it does |
+|---|---|
+| `ModelLinker` | For each path in a catalog request's `linkModelPaths` not linked yet: `RevitLinkType.Create` + `RevitLinkInstance.Create` (origin to origin), one transaction each. |
+| `RoomReader` | Placed rooms of the host and of every loaded link (`GetTotalTransform` into host coordinates): number, name, level and elevation, area, unbounded height, outline (longest finish-boundary loop, tessellated, at most 400 points) and the lowest ceiling standing in the room (`GetRoomAtPoint` at the ceiling's centre). No transaction. |
+| `BuildExecutor` | A package with `levelElevationMm` whose level is missing creates it (`Level.Create`, own transaction) before building. |
+
 ## Installing for testing
 
 ```powershell
@@ -141,6 +149,17 @@ The add-in logs to `%LOCALAPPDATA%\Corefinity\Engineering\Logs\revit-addin-*.log
   supply and return, FCU-01 and FCU-02 inlets), no warnings. This run also found that units rotated in the plan
   (the FCUs at 90 degrees) had been placed about 30 m away, rotated about a stale location; they are now rotated
   about the requested insertion point. Earlier builds that reported the FCUs as built had them in the wrong place.
+
+### HVAC design from the building (2026-12-18, Revit 2026.0, new Metric Multi-discipline project)
+- Linked the Snowdon Towers architectural working copy through the app: 54 rooms on 9 levels read.
+- Designed and sent all 9 level plans at once. First run: 596 of 596 elements built and 8 levels created, but only
+  about 1 in 3 terminals connected (ducts too low for the drop elbows) and many units not (no room between unit and
+  trunk). After raising the ducts and keeping the unit end of each room free, in a fresh project: Completed on all
+  9 levels, 537 of 537 elements, 215 of 217 terminals connected (2 refused by Revit: "modified to be in the opposite
+  direction"), 54 unit duct connections, no failed routes.
+- Against the Snowdon Towers HVAC model: it has 37 heat recovery units; the design placed 37 units (per level
+  L1 blocks 2/2/2 vs 1/5/1, L2 6 vs 4, L3 8 vs 10, L4 10 vs 8, L5 5 vs 6; Snowdon also has 2 on M1, where the
+  architectural model has no rooms). Since then supplied rooms under 12 m² get no unit (not rebuilt yet).
 
 ## Manual test in Revit
 
