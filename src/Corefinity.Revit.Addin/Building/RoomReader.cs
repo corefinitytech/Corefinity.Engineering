@@ -131,6 +131,14 @@ internal static class RoomReader
                     normal = normal.Negate();
                 }
 
+                // A wall with a room on its other side is a partition, whatever its type says: glazed partitions,
+                // storage cages and curtain-wall screens between rooms carry no outdoor load.
+                var reach = wall.Width + 0.5;
+                if (document.GetRoomAtPoint(new XYZ(mid.X + (normal.X * reach), mid.Y + (normal.Y * reach), z)) is { } other && other.Id != room.Id)
+                {
+                    continue;
+                }
+
                 var world = transform.OfVector(normal);
                 var azimuth = ((Math.Atan2(world.X, world.Y) * 180 / Math.PI) - northDeg + 720) % 360;
                 var wallArea = curve.Length * height;

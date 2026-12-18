@@ -1,4 +1,5 @@
 using Corefinity.Application.HvacDesign;
+using Corefinity.Contracts.Cad;
 using Corefinity.Contracts.Common;
 using Corefinity.Contracts.Revit;
 using Corefinity.Domain.HvacBuild;
@@ -165,6 +166,27 @@ public sealed class HvacDesignerTests
         var stair = result.Rooms.Single(r => r.Number == "S1");
         Assert.Equal(0, stair.SupplyTerminals + stair.ExhaustTerminals + stair.Units);
         Assert.All(result.Levels.Single().Items.Where(i => i.Kind == BuildElementKind.AirTerminal), t => Assert.Equal("M_Exhaust Grill", t.FamilyName));
+    }
+
+    [Fact]
+    public void A_StairCoreOnItsOwnLevelJustAboveTheFloor_IsDesignedWithThatStorey()
+    {
+        var core = Room("C1", "Corridor", 6000, 2400, x: 0, y: -2400) with { LevelName = "Level 1 core", LevelElevationMm = 20, HeightMm = 4480, CeilingMm = 2680 };
+        var result = Design(Room("1", "Office", 10000, 8000), core);
+
+        Assert.Single(result.Levels);
+        var corridor = result.Rooms.Single(r => r.Name == "Corridor");
+        Assert.Equal("Level 1", corridor.LevelName);
+        Assert.Contains(result.Notes, n => n.Contains("as one storey", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void An_LShapedRoomTooSmallForTheGrid_GetsItsTerminalInsideIt()
+    {
+        // An L of two 1 m wide legs: its centroid lies outside it.
+        List<CadPoint> outline = [new(0, 0), new(3000, 0), new(3000, 1000), new(1000, 1000), new(1000, 3000), new(0, 3000)];
+        var p = HvacDesigner.Deepest(outline);
+        Assert.True(HvacDesigner.Inside(outline, p, 400), $"{p.X},{p.Y}");
     }
 
     [Fact]

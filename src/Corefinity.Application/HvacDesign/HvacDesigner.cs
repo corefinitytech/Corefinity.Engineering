@@ -92,6 +92,51 @@ public static class HvacDesigner
     /// <summary>Clear space kept between a unit and the room's wall.</summary>
     private const double UnitClearanceMm = 1200;
 
+    /// <summary>Levels this close to a busier level are the same storey (stair landings, finish-level offsets).</summary>
+    internal const double SameStoreyMm = 250;
+
+    /// <summary>
+    /// Puts rooms on levels within <see cref="SameStoreyMm"/> of a level with more rooms onto that level, so a storey
+    /// modelled on several levels (a stair core on its own level 20 mm up, say) is designed as one: its corridor shares
+    /// the storey's unit and mains. Heights and ceilings are kept in place by measuring them from the new level.
+    /// </summary>
+    internal static IReadOnlyList<CatalogRoom> Storeys(IReadOnlyList<CatalogRoom> rooms, List<string> notes)
+    {
+        var levels = rooms.GroupBy(r => (r.LevelName, r.LevelElevationMm)).Select(g => (g.Key.LevelName, Elevation: g.Key.LevelElevationMm, Count: g.Count()))
+            .OrderByDescending(l => l.Count).ThenBy(l => l.Elevation).ToList();
+        var host = new Dictionary<(string, double), (string LevelName, double Elevation)>();
+        var hosts = new List<(string LevelName, double Elevation)>();
+        foreach (var level in levels)
+        {
+            var near = hosts.Where(h => Math.Abs(h.Elevation - level.Elevation) <= SameStoreyMm).OrderBy(h => Math.Abs(h.Elevation - level.Elevation)).ToList();
+            if (near.Count > 0)
+            {
+                host[(level.LevelName, level.Elevation)] = near[0];
+            }
+            else
+            {
+                hosts.Add((level.LevelName, level.Elevation));
+            }
+        }
+
+        foreach (var merged in host.GroupBy(h => h.Value.LevelName))
+        {
+            notes.Add(string.Create(CultureInfo.InvariantCulture,
+                $"{string.Join(", ", merged.Select(m => m.Key.Item1))} designed with {merged.Key} as one storey (within {SameStoreyMm:0} mm of it)."));
+        }
+
+        return [.. rooms.Select(r =>
+        {
+            if (!host.TryGetValue((r.LevelName, r.LevelElevationMm), out var h))
+            {
+                return r;
+            }
+
+            var up = r.LevelElevationMm - h.Elevation;
+            return r with { LevelName = h.LevelName, LevelElevationMm = h.Elevation, HeightMm = r.HeightMm + up, CeilingMm = r.CeilingMm + up };
+        })];
+    }
+
     /// <summary>Height from the ceiling to the bottom of the lowest duct: room for the elbow that drops to each terminal.</summary>
     internal const double TerminalDropMm = 350;
 
@@ -104,6 +149,7 @@ public static class HvacDesigner
         var roomDesigns = new List<RoomDesign>();
         var levels = new List<LevelDesign>();
         var notes = new List<string>();
+        rooms = Storeys(rooms, notes);
         var context = LoadContext.For(rooms, settings);
         t_ducts = [];
         t_units = [];
@@ -497,13 +543,54 @@ public static class HvacDesigner
         if (points.Count == 0)
         {
             var centre = Centroid(outline);
-            if (Inside(outline, centre, 0))
-            {
-                points.Add(centre);
-            }
+            points.Add(Inside(outline, centre, 0) ? centre : Deepest(outline));
         }
 
         return points;
+    }
+
+    /// <summary>
+    /// The point of the room farthest from its walls, from a fine scan: where an L-shaped or narrow room too small for
+    /// the grid takes its one terminal (its centroid may be outside it).
+    /// </summary>
+    internal static CadPoint Deepest(IReadOnlyList<CadPoint> outline)
+    {
+        double minX = outline.Min(p => p.X), maxX = outline.Max(p => p.X), minY = outline.Min(p => p.Y), maxY = outline.Max(p => p.Y);
+        var step = Math.Max(25, Math.Min(maxX - minX, maxY - minY) / 20);
+        var best = Centroid(outline);
+        var bestDepth = double.MinValue;
+        for (var x = minX + (step / 2); x < maxX; x += step)
+        {
+            for (var y = minY + (step / 2); y < maxY; y += step)
+            {
+                var p = new CadPoint(x, y);
+                if (!Inside(outline, p, 0))
+                {
+                    continue;
+                }
+
+                var depth = double.MaxValue;
+                for (int i = 0, j = outline.Count - 1; i < outline.Count; j = i++)
+                {
+                    depth = Math.Min(depth, SegmentDistance(p, outline[j], outline[i]));
+                }
+
+                if (depth > bestDepth)
+                {
+                    (best, bestDepth) = (p, depth);
+                }
+            }
+        }
+
+        return best;
+    }
+
+    private static double SegmentDistance(CadPoint p, CadPoint a, CadPoint b)
+    {
+        double dx = b.X - a.X, dy = b.Y - a.Y;
+        var length = (dx * dx) + (dy * dy);
+        var t = length <= 0 ? 0 : Math.Clamp((((p.X - a.X) * dx) + ((p.Y - a.Y) * dy)) / length, 0, 1);
+        return p.DistanceTo(new CadPoint(a.X + (t * dx), a.Y + (t * dy)));
     }
 
     private static List<CadPoint> GridAt(IReadOnlyList<CadPoint> outline, double spacing, double clearance, double reserveStart, double reserveEnd)

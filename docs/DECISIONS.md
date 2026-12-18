@@ -420,6 +420,11 @@ air terminals and route ducts, milestone by milestone, with Autodesk default fam
   the rest of the level is kept. A unit's lead may be up to 4.5 m in plan.
 - **Unit duty:** a unit carries the larger of its rooms' supply air and their coil load read as supply air at the
   basis convention of 400 cfm (188.8 L/s) per nominal ton; zones are grouped and units chosen on that duty.
+- **Storeys:** rooms on a level within 250 mm of a level with more rooms (a stair core modelled on its own level
+  20 mm up, a split finish level) are designed with that level as one storey, their heights measured from it; the
+  notes list each merge. A room too narrow or L-shaped for the terminal grid gets one terminal at its point farthest
+  from its walls. The add-in counts a wall (curtain or exterior type) as facade only when no other room lies on its
+  far side, so glazed partitions and storage cages carry no outdoor load.
 - **Standards check** (`DesignAudit`), shown beside the rooms: every room matched to a space type of the basis (a
   room no keyword matches is designed as an office and fails this check, so a model in another language or naming
   scheme is caught, not silently designed as offices); ASHRAE 62.1 §6.2.2 breathing-zone outdoor air per
