@@ -160,6 +160,12 @@ The add-in logs to `%LOCALAPPDATA%\Corefinity\Engineering\Logs\revit-addin-*.log
 - Against the Snowdon Towers HVAC model: it has 37 heat recovery units; the design placed 37 units (per level
   L1 blocks 2/2/2 vs 1/5/1, L2 6 vs 4, L3 8 vs 10, L4 10 vs 8, L5 5 vs 6; Snowdon also has 2 on M1, where the
   architectural model has no rooms). Since then supplied rooms under 12 m² get no unit (not rebuilt yet).
+- Terminals and ducts against the same model (snapshot of the test copy): Snowdon has 509 air terminals, of which
+  74 are roof caps (an outdoor-air intake and exhaust cap per heat recovery unit) and 435 are grilles and diffusers,
+  mostly sidewall supply grilles, about 15 per unit; the design has 217 ceiling terminals at 180 L/s each. Snowdon
+  has 1,053 duct segments against 283. The gap comes mostly from the input: the architectural model has one room
+  per apartment or office ("Live/Work Unit"), while the real design serves each space inside it. Snowdon's units
+  are ventilation (heat recovery) units with roof caps; the design does not yet add outdoor-air or exhaust caps.
 
 ## Manual test in Revit
 
