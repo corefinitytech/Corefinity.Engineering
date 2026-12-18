@@ -131,7 +131,7 @@ public static class HvacDesigner
         // gives the unit's connection room for its elbows (1.25 duct sizes each) and a stub.
         var largest = s.Equipment[^1];
         var zones = Math.Max(1, (int)Math.Ceiling(supplyAir / largest.CapacityLps));
-        var estimatedTrunk = Width(Math.Min(supplyAir, largest.CapacityLps), s.TrunkVelocityMps, s);
+        var estimatedTrunk = DuctSizer.Size(Math.Min(supplyAir, largest.CapacityLps), s.FrictionPaPerM, s.TrunkVelocityMps, s.DuctHeightMm).WidthMm;
         var gap = Math.Max(UnitToTrunkMm, (2.5 * estimatedTrunk) + 600);
         var reserve = gap + UnitClearanceMm;
         var supplyPoints = supplyAir > 0 ? Grid(outline, supplyAir / s.Supply.CapacityLps, s, reserve, zones > 1 ? reserve : 0) : [];
@@ -144,8 +144,8 @@ public static class HvacDesigner
             var chunks = Chunk(supplyPoints, Math.Min(zones, supplyPoints.Count));
             var returnPoints = exhaustAir > 0 ? [] : Pick(Shifted(supplyPoints, outline, spacing, s.WallClearanceMm), (int)Math.Ceiling(supplyAir * 0.9 / s.Return.CapacityLps));
             returnCount = returnPoints.Count;
-            var supplyOffset = ceiling + TerminalDropMm + (s.DuctHeightMm / 2);
-            var returnOffset = supplyOffset + s.DuctHeightMm + 100;
+            var supplyBottom = ceiling + TerminalDropMm;
+            var returnBottom = supplyBottom + s.DuctHeightMm + 100;
             for (var z = 0; z < chunks.Count; z++)
             {
                 var zone = chunks[z];
@@ -172,7 +172,7 @@ public static class HvacDesigner
                     AddTerminal(items, ref sequence, s.Supply, label, frame, p, ceiling);
                 }
 
-                Fishbone(items, ref sequence, $"Design: {label} supply", s, s.SupplySystem, frame, zone, flowPer, supplyTrunkV, startU, fromMin, supplyOffset);
+                Fishbone(items, ref sequence, $"Design: {label} supply", s, s.SupplySystem, frame, zone, flowPer, supplyTrunkV, startU, fromMin, supplyBottom);
                 if (zoneReturns.Count > 0)
                 {
                     var returnFlow = supplyAir * 0.9 / Math.Max(1, returnPoints.Count);
@@ -182,7 +182,7 @@ public static class HvacDesigner
                     }
 
                     var returnTrunkV = TrunkV(zoneReturns, spacing);
-                    Fishbone(items, ref sequence, $"Design: {label} return", s, s.ReturnSystem, frame, zoneReturns, returnFlow, returnTrunkV, startU, fromMin, returnOffset);
+                    Fishbone(items, ref sequence, $"Design: {label} return", s, s.ReturnSystem, frame, zoneReturns, returnFlow, returnTrunkV, startU, fromMin, returnBottom);
                 }
             }
 
@@ -203,7 +203,7 @@ public static class HvacDesigner
             if (exhaustCount > 0)
             {
                 var spacing = Spacing(exhaustPoints);
-                var offset = ceiling + TerminalDropMm + (s.DuctHeightMm * 1.5) + 100;
+                var offset = ceiling + TerminalDropMm + (supplyPoints.Count > 0 ? s.DuctHeightMm + 100 : 0);
                 foreach (var p in exhaustPoints)
                 {
                     AddTerminal(items, ref sequence, s.Exhaust, label, frame, p, ceiling);
@@ -233,11 +233,14 @@ public static class HvacDesigner
     /// <summary>
     /// A trunk from the unit along the room's long axis between terminal rows, and a branch from it along each column
     /// of terminals out to the farthest one. The add-in drops each end terminal from its branch end and taps the others.
+    /// Every piece is sized by equal friction for the air it carries: a trunk piece for all the branches beyond it, a
+    /// branch piece for the terminals beyond it. All pieces share one centre line, so the deepest sits on
+    /// <paramref name="bottomMm"/>.
     /// </summary>
     private static void Fishbone(List<BuildItem> items, ref int sequence, string source, HvacDesignSettings s, string system, Frame frame,
-        IReadOnlyList<CadPoint> terminals, double flowPerTerminal, double trunkV, double startU, bool fromMin, double offsetMm)
+        IReadOnlyList<CadPoint> terminals, double flowPerTerminal, double trunkV, double startU, bool fromMin, double bottomMm)
     {
-        var segments = new List<(CadPoint A, CadPoint B, double Flow, bool Trunk)>();
+        var segments = new List<(CadPoint A, CadPoint B, bool Trunk)>();
         var columns = Columns(terminals);
         foreach (var column in columns)
         {
@@ -246,22 +249,20 @@ public static class HvacDesigner
             var below = column.Where(p => p.Y < trunkV - 1).ToList();
             if (above.Count > 0)
             {
-                segments.Add((new CadPoint(u, trunkV), new CadPoint(u, above.Max(p => p.Y)), above.Count * flowPerTerminal, false));
+                segments.Add((new CadPoint(u, trunkV), new CadPoint(u, above.Max(p => p.Y)), false));
             }
 
             if (below.Count > 0)
             {
-                segments.Add((new CadPoint(u, trunkV), new CadPoint(u, below.Min(p => p.Y)), below.Count * flowPerTerminal, false));
+                segments.Add((new CadPoint(u, trunkV), new CadPoint(u, below.Min(p => p.Y)), false));
             }
         }
 
         var farU = fromMin ? columns.Max(c => c.Average(p => p.X)) : columns.Min(c => c.Average(p => p.X));
-        var total = terminals.Count * flowPerTerminal;
-        segments.Add((new CadPoint(startU, trunkV), new CadPoint(farU, trunkV), total, true));
+        segments.Add((new CadPoint(startU, trunkV), new CadPoint(farU, trunkV), true));
 
-        var trunkWidth = Width(total, s.TrunkVelocityMps, s);
-        var pieces = BuildPlanner.Split([.. segments.Select(x => (x.A, x.B))]);
-        foreach (var (a, b) in pieces)
+        var sized = new List<(CadPoint A, CadPoint B, DuctSize Size)>();
+        foreach (var (a, b) in BuildPlanner.Split([.. segments.Select(x => (x.A, x.B))]))
         {
             if (a.DistanceTo(b) < BuildPlanner.MinimumDuctMm)
             {
@@ -269,20 +270,36 @@ public static class HvacDesigner
             }
 
             var owner = segments.First(x => OnSegment(x.A, x.B, a) && OnSegment(x.A, x.B, b));
-            var width = owner.Trunk ? trunkWidth : Math.Min(trunkWidth, Width(owner.Flow, s.BranchVelocityMps, s));
+            var mid = new CadPoint((a.X + b.X) / 2, (a.Y + b.Y) / 2);
+            double flow;
+            if (owner.Trunk)
+            {
+                // Everything beyond this piece, away from the unit.
+                flow = terminals.Count(t => fromMin ? t.X > mid.X : t.X < mid.X) * flowPerTerminal;
+            }
+            else
+            {
+                // The terminals of this column beyond this piece, away from the trunk.
+                var up = Math.Max(a.Y, b.Y) > trunkV;
+                flow = terminals.Count(t => Math.Abs(t.X - a.X) <= ColumnToleranceMm && (up ? t.Y > mid.Y : t.Y < mid.Y)) * flowPerTerminal;
+            }
+
+            sized.Add((a, b, DuctSizer.Size(Math.Max(flow, flowPerTerminal), s.FrictionPaPerM, owner.Trunk ? s.TrunkVelocityMps : s.BranchVelocityMps, s.DuctHeightMm)));
+        }
+
+        if (sized.Count == 0)
+        {
+            return;
+        }
+
+        var centre = bottomMm + (sized.Max(x => x.Size.HeightMm) / 2);
+        foreach (var (a, b, size) in sized)
+        {
             var wa = frame.ToWorld(a);
             var wb = frame.ToWorld(b);
             items.Add(BuildItem.Designed(++sequence, BuildElementKind.Duct, null, source, null, s.DuctTypeName, system,
-                wa.X, wa.Y, wb.X, wb.Y, offsetMm, 0, width, s.DuctHeightMm));
+                wa.X, wa.Y, wb.X, wb.Y, centre, 0, size.WidthMm, size.HeightMm));
         }
-    }
-
-    /// <summary>Rectangular width for the air at the velocity, at the settings' duct height, in 50 mm steps.</summary>
-    public static double Width(double flowLps, double velocityMps, HvacDesignSettings settings)
-    {
-        ArgumentNullException.ThrowIfNull(settings);
-        var metres = flowLps / 1000 / velocityMps / (settings.DuctHeightMm / 1000);
-        return Math.Clamp(Math.Ceiling(metres * 1000 / 50) * 50, 150, 1500);
     }
 
     /// <summary>

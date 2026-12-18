@@ -98,8 +98,10 @@ public sealed class HvacDesignerTests
         Assert.NotEmpty(supply);
         Assert.All(supply, d => Assert.True(d.OffsetMm > 2700, "above the ceiling"));
         Assert.All(supply, d => Assert.True(d.X == d.X2 || d.Y == d.Y2, "parallel to the walls"));
-        Assert.True(supply.Max(d => d.WidthMm) >= supply.Min(d => d.WidthMm));
-        Assert.Equal(1000 / 1000.0 / 5 / 0.25 * 1000, supply.Max(d => d.WidthMm!.Value), 0);
+        // Equal friction: every piece at or under 0.8 Pa/m and its velocity limit; the trunk at the unit carries all the air.
+        Assert.All(supply, d => Assert.True(d.WidthMm >= d.HeightMm));
+        var first = DuctSizer.Size(1000, 0.8, 7.5, 400);
+        Assert.Contains(supply, d => d.WidthMm == first.WidthMm && d.HeightMm == first.HeightMm);
         Assert.Contains(level.Items, i => i.Kind == BuildElementKind.Duct && i.SystemTypeName == "Return Air" && i.OffsetMm > supply[0].OffsetMm);
     }
 
