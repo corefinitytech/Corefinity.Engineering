@@ -74,3 +74,18 @@ internal sealed class ModelCatalogConfiguration : IEntityTypeConfiguration<Model
         builder.Property(c => c.Content).IsRequired();
     }
 }
+
+internal sealed class DesignBasisConfiguration : IEntityTypeConfiguration<DesignBasis>
+{
+    public void Configure(EntityTypeBuilder<DesignBasis> builder)
+    {
+        builder.ToTable("DesignBases");
+        builder.HasKey(b => b.Id);
+        builder.Property(b => b.Id).ValueGeneratedNever();
+        builder.HasOne<Project>().WithMany().HasForeignKey(b => b.ProjectId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(b => b.ProjectId).IsUnique();
+        builder.Property(b => b.Content).IsRequired();
+        builder.Property(b => b.UpdatedBy).IsRequired().HasMaxLength(256);
+        builder.Property(b => b.Revision).IsConcurrencyToken();
+    }
+}

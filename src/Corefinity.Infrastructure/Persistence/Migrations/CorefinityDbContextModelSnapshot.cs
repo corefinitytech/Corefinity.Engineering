@@ -408,6 +408,38 @@ namespace Corefinity.Infrastructure.Persistence.Migrations
                     b.ToTable("BuildRules", (string)null);
                 });
 
+            modelBuilder.Entity("Corefinity.Domain.HvacBuild.DesignBasis", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("UpdatedAtUtc")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("UpdatedBy")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProjectId")
+                        .IsUnique();
+
+                    b.ToTable("DesignBases", (string)null);
+                });
+
             modelBuilder.Entity("Corefinity.Domain.HvacBuild.ModelCatalogRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1555,6 +1587,15 @@ namespace Corefinity.Infrastructure.Persistence.Migrations
                 });
 
             modelBuilder.Entity("Corefinity.Domain.HvacBuild.BuildRule", b =>
+                {
+                    b.HasOne("Corefinity.Domain.Projects.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Corefinity.Domain.HvacBuild.DesignBasis", b =>
                 {
                     b.HasOne("Corefinity.Domain.Projects.Project", null)
                         .WithMany()

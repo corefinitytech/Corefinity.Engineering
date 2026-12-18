@@ -57,6 +57,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.TryAddScoped<IBuildRuleRepository, BuildRuleRepository>();
         services.TryAddScoped<IBuildPlanRepository, BuildPlanRepository>();
         services.TryAddScoped<IModelCatalogRepository, ModelCatalogRepository>();
+        services.TryAddScoped<IDesignBasisRepository, DesignBasisRepository>();
         services.TryAddScoped<IModelOperationRepository, ModelOperationRepository>();
         services.TryAddScoped<IExecutionRecordRepository, ExecutionRecordRepository>();
 

@@ -71,6 +71,34 @@ public sealed class HvacDesignerTests
     }
 
     [Fact]
+    public void TheDesignBasis_Drives_SpaceTypes_Terminals_ReturnAir_AndDucts()
+    {
+        var room = Room("301", "Laboratory", 20000, 10000);
+        var catalog = Catalog(room);
+        var lab = new RoomTypeRule("Laboratory", ["laboratory"], true, 5, 0.9, 25, 8, 0, "Project rule", 15, 30);
+        var basis = DesignBasisDocument.Default with
+        {
+            SpaceTypes = [lab, .. DesignBasisDocument.Default.SpaceTypes],
+            System = DesignBasisDocument.Default.System with { SupplyTerminalLps = 300, ReturnAirPercent = 50 },
+            Ducts = DesignBasisDocument.Default.Ducts with { FrictionPaPerM = 0.5, MaxDuctHeightMm = 300 },
+        };
+        Assert.Empty(basis.Validate());
+
+        var result = HvacDesigner.Design([room], catalog.Levels, basis.Apply(Settings(catalog)));
+        var design = Assert.Single(result.Rooms);
+
+        // 200 m², 50 people: 5 × 50 + 0.9 × 200 = 430 L/s outdoor air; supply 8 L/s·m² = 1600 L/s over 300 L/s diffusers.
+        Assert.Equal("Laboratory", design.RoomType);
+        Assert.Equal(430, design.OutdoorAirLps);
+        Assert.Equal(1600, design.SupplyLps);
+        Assert.InRange(design.SupplyTerminals, 6, 9);
+        Assert.Equal((int)Math.Ceiling(1600 * 0.5 / 250), design.ReturnTerminals);
+        var ducts = result.Levels.Single().Items.Where(i => i.Kind == BuildElementKind.Duct).ToList();
+        Assert.All(ducts, d => Assert.True(d.HeightMm <= 300));
+        Assert.Contains(ducts, d => d.WidthMm == DuctSizer.Size(1600, 0.5, 7.5, 300).WidthMm);
+    }
+
+    [Fact]
     public void Terminals_StayInsideTheRoom_AwayFromTheWalls_EvenWhenTheRoomIsRotated()
     {
         var result = Design(Room("1", "Office", 15000, 9000, x: 50000, y: -20000, angleDegrees: 30));

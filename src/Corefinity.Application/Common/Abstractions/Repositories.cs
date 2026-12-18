@@ -226,6 +226,14 @@ public interface IBuildPlanRepository
     Task<IReadOnlyList<BuildPlan>> ListByProjectAsync(ProjectId projectId, CancellationToken cancellationToken);
 }
 
+public interface IDesignBasisRepository
+{
+    void Add(DesignBasis basis);
+
+    /// <summary>Tracked.</summary>
+    Task<DesignBasis?> FindByProjectAsync(ProjectId projectId, CancellationToken cancellationToken);
+}
+
 public interface IModelCatalogRepository
 {
     void Add(ModelCatalogRecord record);

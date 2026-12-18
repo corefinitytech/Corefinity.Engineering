@@ -45,7 +45,6 @@ public static class HvacDesigner
     private const double UnitToTrunkMm = 1200;
 
     /// <summary>Supplied rooms smaller than this get no unit of their own.</summary>
-    private const double MinUnitRoomM2 = 12;
 
     /// <summary>Clear space kept between a unit and the room's wall.</summary>
     private const double UnitClearanceMm = 1200;
@@ -108,9 +107,9 @@ public static class HvacDesigner
             return Result(0, 0, 0, 0, 0, 0, 0, "Not served.");
         }
 
-        if (rule.ExhaustLpsM2 <= 0 && room.AreaM2 < MinUnitRoomM2)
+        if (rule.ExhaustLpsM2 <= 0 && room.AreaM2 < s.MinUnitRoomM2)
         {
-            return Result(0, 0, 0, 0, 0, 0, 0, string.Create(CultureInfo.InvariantCulture, $"Smaller than {MinUnitRoomM2} m²: no unit of its own; serve it from a neighbouring room or by transfer air."));
+            return Result(0, 0, 0, 0, 0, 0, 0, string.Create(CultureInfo.InvariantCulture, $"Smaller than {s.MinUnitRoomM2} m²: no unit of its own; serve it from a neighbouring room or by transfer air."));
         }
 
         var people = rule.OccupantsPer100M2 * room.AreaM2 / 100;
@@ -142,7 +141,7 @@ public static class HvacDesigner
             var spacing = Spacing(supplyPoints);
             var flowPer = supplyAir / supplyPoints.Count;
             var chunks = Chunk(supplyPoints, Math.Min(zones, supplyPoints.Count));
-            var returnPoints = exhaustAir > 0 ? [] : Pick(Shifted(supplyPoints, outline, spacing, s.WallClearanceMm), (int)Math.Ceiling(supplyAir * 0.9 / s.Return.CapacityLps));
+            var returnPoints = exhaustAir > 0 ? [] : Pick(Shifted(supplyPoints, outline, spacing, s.WallClearanceMm), (int)Math.Ceiling(supplyAir * s.ReturnAirFraction / s.Return.CapacityLps));
             returnCount = returnPoints.Count;
             var supplyBottom = ceiling + TerminalDropMm;
             var returnBottom = supplyBottom + s.DuctHeightMm + 100;
@@ -175,7 +174,7 @@ public static class HvacDesigner
                 Fishbone(items, ref sequence, $"Design: {label} supply", s, s.SupplySystem, frame, zone, flowPer, supplyTrunkV, startU, fromMin, supplyBottom);
                 if (zoneReturns.Count > 0)
                 {
-                    var returnFlow = supplyAir * 0.9 / Math.Max(1, returnPoints.Count);
+                    var returnFlow = supplyAir * s.ReturnAirFraction / Math.Max(1, returnPoints.Count);
                     foreach (var p in zoneReturns)
                     {
                         AddTerminal(items, ref sequence, s.Return, label, frame, p, ceiling);

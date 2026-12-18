@@ -8,6 +8,8 @@ namespace Corefinity.Application.HvacDesign;
 /// <see cref="OccupantsPer100M2"/> × area / 100 (ASHRAE 62.1 ventilation rate procedure). Supply air is the larger of
 /// outdoor air and <see cref="CoolingSupplyLpsM2"/> × area; the cooling rate is a sizing estimate until loads are
 /// calculated, not an ASHRAE value. <see cref="ExhaustLpsM2"/> > 0 makes exhaust grilles instead of return grilles.
+/// <see cref="LightingWM2"/> and <see cref="EquipmentWM2"/> are the internal gains for loads: typical allowances to
+/// replace with the project's electrical design.
 /// </summary>
 public sealed record RoomTypeRule(
     string Name,
@@ -18,7 +20,9 @@ public sealed record RoomTypeRule(
     double OccupantsPer100M2,
     double CoolingSupplyLpsM2,
     double ExhaustLpsM2,
-    string Basis);
+    string Basis,
+    double LightingWM2 = 0,
+    double EquipmentWM2 = 0);
 
 /// <summary>An equipment type the designer may choose, with the supply air it is taken to handle.</summary>
 public sealed record EquipmentChoice(string FamilyName, string TypeName, double CapacityLps);
@@ -44,7 +48,9 @@ public sealed record HvacDesignSettings(
     double DefaultCeilingMm,
     double MinTerminalSpacingMm,
     double MaxTerminalSpacingMm,
-    double WallClearanceMm);
+    double WallClearanceMm,
+    double ReturnAirFraction = 0.9,
+    double MinUnitRoomM2 = 12);
 
 public static class DesignRules
 {
@@ -54,22 +60,22 @@ public static class DesignRules
     /// </summary>
     public static IReadOnlyList<RoomTypeRule> AshraeDefaults { get; } =
     [
-        new("Parking garage", ["parking", "garage"], true, 0, 0, 0, 0, 3.7, "ASHRAE 62.1 Table 6.5: parking garages 3.7 L/s·m² exhaust."),
-        new("Not served (stairs, lifts, shafts, outdoor)", ["stair", "elevator", "lift", "shaft", "green roof", "patio", "pocket park", "bandstand", "outdoor", "terrace", "balcony"], false, 0, 0, 0, 0, 0, "Not conditioned."),
-        new("Machine / plant room", ["machine", "mechanical", "plant", "electrical", "utility"], true, 0, 0, 0, 0, 5.0, "ASHRAE 62.1 Table 6.5: elevator machine rooms 5.0 L/s·m² exhaust."),
-        new("Commercial kitchen", ["kitchen"], true, 3.8, 0.6, 20, 8, 3.5, "ASHRAE 62.1: Rp 3.8, Ra 0.6; Table 6.5 kitchens 3.5 L/s·m² exhaust."),
-        new("Restaurant / café dining", ["caf", "dining", "restaurant", "bar"], true, 3.8, 0.9, 70, 8, 0, "ASHRAE 62.1: restaurant dining Rp 3.8, Ra 0.9, 70 /100 m²."),
-        new("Retail", ["retail", "shop", "store", "commercial"], true, 3.8, 0.6, 15, 6, 0, "ASHRAE 62.1: sales Rp 3.8, Ra 0.6, 15 /100 m²."),
-        new("Office", ["office", "meeting", "conference"], true, 2.5, 0.3, 5, 5, 0, "ASHRAE 62.1: office Rp 2.5, Ra 0.3, 5 /100 m²."),
-        new("Residential unit", ["unit", "apartment", "loft", "residence", "bedroom", "living"], true, 2.5, 0.3, 4, 4, 0, "ASHRAE 62.1 dwelling unit rates Rp 2.5, Ra 0.3 (62.2 governs dwellings in the US)."),
-        new("Lobby", ["lobby", "entry", "reception"], true, 2.5, 0.3, 10, 4, 0, "ASHRAE 62.1: main entry lobby Rp 2.5, Ra 0.3, 10 /100 m²."),
-        new("Corridor", ["corridor", "hall", "circulation"], true, 0, 0.3, 0, 3, 0, "ASHRAE 62.1: corridors Ra 0.3."),
-        new("Storage", ["storage", "store room", "closet"], true, 0, 0.6, 0, 2, 0, "ASHRAE 62.1: storage Ra 0.6."),
-        new("Toilet", ["toilet", "wc", "restroom", "bath", "shower"], true, 0, 0, 0, 0, 5.0, "ASHRAE 62.1 Table 6.5: toilets about 25 L/s per fixture; 5 L/s·m² used here."),
+        new("Parking garage", ["parking", "garage"], true, 0, 0, 0, 0, 3.7, "ASHRAE 62.1 Table 6.5: parking garages 3.7 L/s·m² exhaust.", 2, 0),
+        new("Not served (stairs, lifts, shafts, outdoor)", ["stair", "elevator", "lift", "shaft", "green roof", "patio", "pocket park", "bandstand", "outdoor", "terrace", "balcony"], false, 0, 0, 0, 0, 0, "Not conditioned.", 0, 0),
+        new("Machine / plant room", ["machine", "mechanical", "plant", "electrical", "utility"], true, 0, 0, 0, 0, 5.0, "ASHRAE 62.1 Table 6.5: elevator machine rooms 5.0 L/s·m² exhaust.", 5, 0),
+        new("Commercial kitchen", ["kitchen"], true, 3.8, 0.6, 20, 8, 3.5, "ASHRAE 62.1: Rp 3.8, Ra 0.6; Table 6.5 kitchens 3.5 L/s·m² exhaust.", 12, 40),
+        new("Restaurant / café dining", ["caf", "dining", "restaurant", "bar"], true, 3.8, 0.9, 70, 8, 0, "ASHRAE 62.1: restaurant dining Rp 3.8, Ra 0.9, 70 /100 m².", 10, 5),
+        new("Retail", ["retail", "shop", "store", "commercial"], true, 3.8, 0.6, 15, 6, 0, "ASHRAE 62.1: sales Rp 3.8, Ra 0.6, 15 /100 m².", 12, 5),
+        new("Office", ["office", "meeting", "conference"], true, 2.5, 0.3, 5, 5, 0, "ASHRAE 62.1: office Rp 2.5, Ra 0.3, 5 /100 m².", 10, 10.8),
+        new("Residential unit", ["unit", "apartment", "loft", "residence", "bedroom", "living"], true, 2.5, 0.3, 4, 4, 0, "ASHRAE 62.1 dwelling unit rates Rp 2.5, Ra 0.3 (62.2 governs dwellings in the US).", 6, 5),
+        new("Lobby", ["lobby", "entry", "reception"], true, 2.5, 0.3, 10, 4, 0, "ASHRAE 62.1: main entry lobby Rp 2.5, Ra 0.3, 10 /100 m².", 10, 2),
+        new("Corridor", ["corridor", "hall", "circulation"], true, 0, 0.3, 0, 3, 0, "ASHRAE 62.1: corridors Ra 0.3.", 5, 0),
+        new("Storage", ["storage", "store room", "closet"], true, 0, 0.6, 0, 2, 0, "ASHRAE 62.1: storage Ra 0.6.", 5, 0),
+        new("Toilet", ["toilet", "wc", "restroom", "bath", "shower"], true, 0, 0, 0, 0, 5.0, "ASHRAE 62.1 Table 6.5: toilets about 25 L/s per fixture; 5 L/s·m² used here.", 7, 0),
     ];
 
     /// <summary>Rooms that match no rule are designed as offices and say so.</summary>
-    public static RoomTypeRule Unmatched { get; } = new("Unmatched (designed as office)", [], true, 2.5, 0.3, 5, 5, 0, "No rule matched the room name.");
+    public static RoomTypeRule Unmatched { get; } = new("Unmatched (designed as office)", [], true, 2.5, 0.3, 5, 5, 0, "No rule matched the room name.", 10, 10.8);
 
     public static RoomTypeRule Classify(string roomName, IReadOnlyList<RoomTypeRule> rules)
     {

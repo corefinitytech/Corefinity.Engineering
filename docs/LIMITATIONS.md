@@ -44,8 +44,10 @@ Milestone 8:
 - An operation that is sent but never answered stays Executing until an engineer sets it aside.
 - Large models: snapshots stop at 20,000 elements; packages at 500 operations.
 - The add-in targets .NET 8 for Revit 2026.0; Revit 2026.5.1 and later move to .NET 10 (REVIT_INTEGRATION.md).
-- HVAC design (D-031): cooling airflow is a rate per m², not a load calculation; equipment capacity is read from
-  type names as nominal tons; ducts are not checked against beams, columns or the ceiling void; exhaust ducts end
-  open; one unit per room, no central plant, risers or shafts; rules are fixed defaults in code (shown, not editable
-  in the app); rooms of more than two units have middle units that may not connect.
+- HVAC design (D-031, D-032): cooling airflow is still a rate per m² from the design basis, not a load calculation
+  (the basis already holds the climate, envelope and gains a load calculation needs); equipment capacity is read
+  from type names as nominal tons; ducts are sized by equal friction but not checked against beams, columns or the
+  ceiling void (the void depth is recorded, not yet used); duct pressure drop is not summed to a fan static
+  pressure; exhaust ducts end open; one unit per room, no central plant, risers or shafts; only one system type;
+  rooms of more than two units have middle units that may not connect.
 - No customer requirements are captured. The Qatar prospect's needs are unknown and nothing here is based on them.

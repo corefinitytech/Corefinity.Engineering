@@ -60,6 +60,8 @@ public sealed class CorefinityDbContext(DbContextOptions<CorefinityDbContext> op
 
     public DbSet<ModelCatalogRecord> ModelCatalogs => Set<ModelCatalogRecord>();
 
+    public DbSet<DesignBasis> DesignBases => Set<DesignBasis>();
+
     public DbSet<ModelOperation> ModelOperations => Set<ModelOperation>();
 
     public DbSet<ExecutionRecord> ExecutionRecords => Set<ExecutionRecord>();

@@ -275,3 +275,16 @@ public readonly record struct ModelCatalogRecordId : IStronglyTypedId<ModelCatal
 
     public override string ToString() => Value.ToString();
 }
+
+public readonly record struct DesignBasisId : IStronglyTypedId<DesignBasisId>
+{
+    public DesignBasisId(Guid value) => Value = StronglyTypedId.Require(value, nameof(DesignBasisId));
+
+    public Guid Value { get; }
+
+    public static DesignBasisId New() => new(StronglyTypedId.NewValue());
+
+    public static DesignBasisId From(Guid value) => new(value);
+
+    public override string ToString() => Value.ToString();
+}

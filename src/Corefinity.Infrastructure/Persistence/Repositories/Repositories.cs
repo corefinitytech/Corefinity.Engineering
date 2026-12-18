@@ -298,6 +298,14 @@ internal sealed class BuildPlanRepository(CorefinityDbContext context) : IBuildP
         await context.BuildPlans.AsNoTracking().Where(p => p.ProjectId == projectId).ToListAsync(cancellationToken).ConfigureAwait(false);
 }
 
+internal sealed class DesignBasisRepository(CorefinityDbContext context) : IDesignBasisRepository
+{
+    public void Add(DesignBasis basis) => context.DesignBases.Add(basis);
+
+    public Task<DesignBasis?> FindByProjectAsync(ProjectId projectId, CancellationToken cancellationToken) =>
+        context.DesignBases.SingleOrDefaultAsync(b => b.ProjectId == projectId, cancellationToken);
+}
+
 internal sealed class ModelCatalogRepository(CorefinityDbContext context) : IModelCatalogRepository
 {
     public void Add(ModelCatalogRecord record) => context.ModelCatalogs.Add(record);

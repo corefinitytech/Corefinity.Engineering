@@ -76,16 +76,207 @@
                             </DataGrid>
                         </DockPanel>
                         <DockPanel Grid.Column="2">
-                            <TextBlock DockPanel.Dock="Top" Text="Room rules (ASHRAE 62.1 defaults; first match by name wins)" Style="{StaticResource SectionTitle}" Margin="0,0,0,6" />
-                            <DataGrid ItemsSource="{Binding RoomRules}">
+                            <TextBlock DockPanel.Dock="Top" Text="Space types from the design basis (first match by name wins)" Style="{StaticResource SectionTitle}" Margin="0,0,0,6" />
+                            <DataGrid ItemsSource="{Binding Basis.SpaceTypes}" IsReadOnly="True">
                                 <DataGrid.Columns>
-                                    <DataGridTextColumn Header="Room type" Binding="{Binding Name}" Width="*" />
+                                    <DataGridTextColumn Header="Space type" Binding="{Binding Name}" Width="*" />
                                     <DataGridTextColumn Header="L/s·person" Binding="{Binding PeopleRateLps}" Width="70" />
                                     <DataGridTextColumn Header="L/s·m²" Binding="{Binding AreaRateLpsM2}" Width="55" />
                                     <DataGridTextColumn Header="People /100 m²" Binding="{Binding OccupantsPer100M2}" Width="90" />
                                     <DataGridTextColumn Header="Supply L/s·m²" Binding="{Binding CoolingSupplyLpsM2}" Width="85" />
                                     <DataGridTextColumn Header="Exhaust L/s·m²" Binding="{Binding ExhaustLpsM2}" Width="90" />
-                                    <DataGridTextColumn Header="Basis" Binding="{Binding Basis}" Width="2*" />
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </DockPanel>
+                    </Grid>
+                </DockPanel>
+            </TabItem>
+            <TabItem Header="Design basis">
+                <DockPanel DataContext="{Binding Basis}">
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+                            <Button Content="Save design basis" Command="{Binding DataContext.SaveBasisCommand, RelativeSource={RelativeSource AncestorType=TabControl}}" Style="{StaticResource PrimaryButton}" />
+                            <Button Content="Undo unsaved edits" Command="{Binding DataContext.ReloadBasisCommand, RelativeSource={RelativeSource AncestorType=TabControl}}" />
+                        </StackPanel>
+                        <StackPanel Margin="0,0,12,0">
+                            <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap"
+                                       Text="Everything the design is made on, as in a consultant's Basis of Design: the standards, outdoor and indoor design conditions, space types with ventilation and internal gains, envelope, system and duct criteria. Site climate and envelope are never assumed: enter them from the ASHRAE climatic design data for the site and the architect's specification." />
+                            <TextBlock Text="{Binding RevisionInfo}" Style="{StaticResource Muted}" FontWeight="SemiBold" Margin="0,4,0,0" />
+                        </StackPanel>
+                    </DockPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="430" />
+                            <ColumnDefinition Width="16" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,8,0">
+                            <StackPanel>
+                                <StackPanel.Resources>
+                                    <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                                        <Setter Property="Margin" Value="0,0,0,6" />
+                                        <Setter Property="VerticalContentAlignment" Value="Center" />
+                                    </Style>
+                                    <Style x:Key="FieldLabel" TargetType="TextBlock" BasedOn="{StaticResource Muted}">
+                                        <Setter Property="VerticalAlignment" Value="Center" />
+                                        <Setter Property="Margin" Value="0,0,10,6" />
+                                    </Style>
+                                </StackPanel.Resources>
+
+                                <TextBlock Text="Codes and standards" Style="{StaticResource SectionTitle}" Margin="0,0,0,6" />
+                                <DataGrid ItemsSource="{Binding Standards}" IsReadOnly="False" CanUserAddRows="False" HeadersVisibility="Column" Margin="0,0,0,14" VerticalScrollBarVisibility="Disabled">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="Topic" Binding="{Binding Topic}" Width="170" />
+                                        <DataGridTextColumn Header="Standard (edition, section)" Binding="{Binding Reference, UpdateSourceTrigger=PropertyChanged}" Width="*" />
+                                    </DataGrid.Columns>
+                                </DataGrid>
+
+                                <TextBlock Text="Outdoor design conditions" Style="{StaticResource SectionTitle}" Margin="0,0,0,6" />
+                                <Grid Margin="0,0,0,14">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="210" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
+                                    </Grid.RowDefinitions>
+                                    <TextBlock Text="Location" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Grid.Column="1" Text="{Binding Location, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBlock Grid.Row="1" Text="Latitude (°, north +)" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding Latitude, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBlock Grid.Row="2" Text="Elevation (m)" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding Elevation, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBlock Grid.Row="3" Text="Cooling dry bulb, 0.4% (°C)" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding CoolingDryBulb, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBlock Grid.Row="4" Text="Coincident wet bulb (°C)" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding CoolingWetBulb, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBlock Grid.Row="5" Text="Daily range (K)" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Grid.Row="5" Grid.Column="1" Text="{Binding DailyRange, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBlock Grid.Row="6" Text="Heating dry bulb, 99.6% (°C)" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Grid.Row="6" Grid.Column="1" Text="{Binding HeatingDryBulb, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBlock Grid.Row="7" Text="Source" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Grid.Row="7" Grid.Column="1" Text="{Binding ClimateSource, UpdateSourceTrigger=PropertyChanged}" TextWrapping="Wrap" />
+                                </Grid>
+
+                                <TextBlock Text="Indoor design conditions" Style="{StaticResource SectionTitle}" Margin="0,0,0,6" />
+                                <Grid Margin="0,0,0,14">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="210" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
+                                    </Grid.RowDefinitions>
+                                    <TextBlock Text="Cooling (°C)" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Grid.Column="1" Text="{Binding IndoorCooling, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBlock Grid.Row="1" Text="Relative humidity (%)" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding IndoorHumidity, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBlock Grid.Row="2" Text="Heating (°C)" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding IndoorHeating, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBlock Grid.Row="3" Text="Basis" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding IndoorBasis, UpdateSourceTrigger=PropertyChanged}" TextWrapping="Wrap" />
+                                </Grid>
+
+                                <TextBlock Text="Envelope" Style="{StaticResource SectionTitle}" Margin="0,0,0,6" />
+                                <Grid Margin="0,0,0,14">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="210" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
+                                    </Grid.RowDefinitions>
+                                    <TextBlock Text="Wall U-value (W/m²·K)" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Grid.Column="1" Text="{Binding WallU, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBlock Grid.Row="1" Text="Roof U-value (W/m²·K)" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding RoofU, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBlock Grid.Row="2" Text="Glass U-value (W/m²·K)" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding GlassU, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBlock Grid.Row="3" Text="Glass SHGC" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding GlassShgc, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBlock Grid.Row="4" Text="Window-to-wall ratio (%)" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding WindowToWall, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBlock Grid.Row="5" Text="Source" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Grid.Row="5" Grid.Column="1" Text="{Binding EnvelopeSource, UpdateSourceTrigger=PropertyChanged}" TextWrapping="Wrap" />
+                                </Grid>
+
+                                <TextBlock Text="System and terminals" Style="{StaticResource SectionTitle}" Margin="0,0,0,6" />
+                                <Grid Margin="0,0,0,14">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="210" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
+                                    </Grid.RowDefinitions>
+                                    <TextBlock Text="System" Style="{StaticResource FieldLabel}" />
+                                    <ComboBox Grid.Column="1" ItemsSource="{Binding SystemTypes}" SelectedItem="{Binding SystemType}" Margin="0,0,0,6" />
+                                    <TextBlock Grid.Row="1" Text="Return air (% of supply)" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding ReturnAir, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBlock Grid.Row="2" Text="Air per supply diffuser (L/s)" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding SupplyTerminal, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBlock Grid.Row="3" Text="Air per return grille (L/s)" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding ReturnTerminal, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBlock Grid.Row="4" Text="Air per exhaust grille (L/s)" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding ExhaustTerminal, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBlock Grid.Row="5" Text="Smallest room with a unit (m²)" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Grid.Row="5" Grid.Column="1" Text="{Binding MinUnitRoom, UpdateSourceTrigger=PropertyChanged}" />
+                                </Grid>
+
+                                <TextBlock Text="Ducts (equal friction)" Style="{StaticResource SectionTitle}" Margin="0,0,0,6" />
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="210" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
+                                    </Grid.RowDefinitions>
+                                    <TextBlock Text="Friction rate (Pa/m)" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Grid.Column="1" Text="{Binding Friction, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBlock Grid.Row="1" Text="Trunk velocity limit (m/s)" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding TrunkVelocity, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBlock Grid.Row="2" Text="Branch velocity limit (m/s)" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding BranchVelocity, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBlock Grid.Row="3" Text="Largest duct depth (mm)" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding MaxDuctHeight, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBlock Grid.Row="4" Text="Ceiling when a room has none (mm)" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding DefaultCeiling, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBlock Grid.Row="5" Text="Ceiling void depth (mm)" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Grid.Row="5" Grid.Column="1" Text="{Binding CeilingVoid, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBlock Grid.Row="6" Text="Material" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Grid.Row="6" Grid.Column="1" Text="{Binding DuctMaterial, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBlock Grid.Row="7" Text="Construction" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Grid.Row="7" Grid.Column="1" Text="{Binding DuctConstruction, UpdateSourceTrigger=PropertyChanged}" TextWrapping="Wrap" />
+                                </Grid>
+                            </StackPanel>
+                        </ScrollViewer>
+                        <DockPanel Grid.Column="2">
+                            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Button Content="Add space type" Command="{Binding DataContext.AddSpaceTypeCommand, RelativeSource={RelativeSource AncestorType=TabControl}}" />
+                                    <Button Content="Remove selected" Command="{Binding DataContext.RemoveSpaceTypeCommand, RelativeSource={RelativeSource AncestorType=TabControl}}"
+                                            CommandParameter="{Binding SelectedItem, ElementName=SpaceTypeGrid}" />
+                                </StackPanel>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="Space types" Style="{StaticResource SectionTitle}" />
+                                    <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap"
+                                               Text="A room takes the first type with a keyword in its name. Ventilation per ASHRAE 62.1; lighting and equipment are typical allowances to replace with the electrical design; supply L/s·m² sizes air until loads are calculated." />
+                                </StackPanel>
+                            </DockPanel>
+                            <DataGrid x:Name="SpaceTypeGrid" ItemsSource="{Binding SpaceTypes}" CanUserAddRows="False" IsReadOnly="False">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Space type" Binding="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Width="150" />
+                                    <DataGridTextColumn Header="Keywords (comma separated)" Binding="{Binding Keywords, UpdateSourceTrigger=PropertyChanged}" Width="190" />
+                                    <DataGridCheckBoxColumn Header="Served" Binding="{Binding Served, UpdateSourceTrigger=PropertyChanged}" Width="55" />
+                                    <DataGridTextColumn Header="L/s·person" Binding="{Binding PeopleRateLps}" Width="82" />
+                                    <DataGridTextColumn Header="L/s·m²" Binding="{Binding AreaRateLpsM2}" Width="62" />
+                                    <DataGridTextColumn Header="People /100 m²" Binding="{Binding OccupantsPer100M2}" Width="110" />
+                                    <DataGridTextColumn Header="Lighting W/m²" Binding="{Binding LightingWM2}" Width="105" />
+                                    <DataGridTextColumn Header="Equipment W/m²" Binding="{Binding EquipmentWM2}" Width="120" />
+                                    <DataGridTextColumn Header="Supply L/s·m²" Binding="{Binding CoolingSupplyLpsM2}" Width="105" />
+                                    <DataGridTextColumn Header="Exhaust L/s·m²" Binding="{Binding ExhaustLpsM2}" Width="110" />
+                                    <DataGridTextColumn Header="Basis" Binding="{Binding Basis, UpdateSourceTrigger=PropertyChanged}" Width="300" />
                                 </DataGrid.Columns>
                             </DataGrid>
                         </DockPanel>

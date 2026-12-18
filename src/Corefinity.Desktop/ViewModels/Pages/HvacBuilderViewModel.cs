@@ -128,11 +128,12 @@ public sealed partial class HvacBuilderViewModel(UseCaseRunner runner, ProjectCo
     private string _linkModelPath = string.Empty;
 
     [ObservableProperty]
-    private string _designInfo = "Reads the rooms of the selected model and of the models linked into it (request the catalog first), works out each room's air from editable ASHRAE 62.1 rules, lays out diffusers and grilles, puts a unit in each room and routes sized supply, return and exhaust ducts above the ceiling. Makes one draft build plan per level for you to review.";
+    private string _designInfo = "Reads the rooms of the selected model and of the models linked into it (request the catalog first), works out each room's air from the project's design basis (ASHRAE 62.1 ventilation), lays out diffusers and grilles, puts a unit in each room and routes supply, return and exhaust ducts above the ceiling, sized by equal friction. Makes one draft build plan per level for you to review.";
 
     public ObservableCollection<RoomDesign> DesignRooms { get; } = [];
 
-    public IReadOnlyList<RoomTypeRule> RoomRules { get; } = DesignRules.AshraeDefaults;
+    /// <summary>The project's design basis, edited on its own tab; its space types are the room rules.</summary>
+    public DesignBasisEditor Basis { get; } = new();
 
     public bool IsDuctRule => RuleKind?.Kind == BuildElementKind.Duct;
 
@@ -452,9 +453,54 @@ public sealed partial class HvacBuilderViewModel(UseCaseRunner runner, ProjectCo
 
         SelectedModel = Models.FirstOrDefault(m => m.Id == selected) ?? Models.MaxBy(m => m.LatestSnapshotAtUtc);
         await LoadCatalogAsync().ConfigureAwait(true);
+        await LoadBasisAsync().ConfigureAwait(true);
         await LoadRulesAsync().ConfigureAwait(true);
         await LoadPlansAsync(SelectedPlan?.Id).ConfigureAwait(true);
         RuleKind ??= Kinds[0];
+    }
+
+    private async Task LoadBasisAsync()
+    {
+        if (ProjectContext.Current is not { } project)
+        {
+            return;
+        }
+
+        var basis = await Runner.RunAsync<IHvacBuilderService, DesignBasisView>((s, ct) => s.GetDesignBasisAsync(project.Id, ct)).ConfigureAwait(true);
+        Basis.Load(basis.Document, basis.Revision, basis.UpdatedBy, basis.UpdatedAtUtc);
+    }
+
+    [RelayCommand]
+    private Task SaveBasisAsync() => ExecuteAsync(async () =>
+    {
+        if (ProjectContext.Current is not { } project)
+        {
+            return;
+        }
+
+        var document = Basis.ToDocument();
+        StatusMessage = await Runner.RunAsync<IHvacBuilderService, string>((s, ct) => s.SaveDesignBasisAsync(project.Id, document, ct)).ConfigureAwait(true);
+        await LoadBasisAsync().ConfigureAwait(true);
+    });
+
+    [RelayCommand]
+    private Task ReloadBasisAsync() => ExecuteAsync(async () =>
+    {
+        await LoadBasisAsync().ConfigureAwait(true);
+        StatusMessage = "Reloaded the saved design basis; unsaved edits were dropped.";
+    });
+
+    [RelayCommand]
+    private void AddSpaceType() =>
+        Basis.SpaceTypes.Insert(0, new SpaceTypeRow { Name = "New space type", Keywords = "name keyword", Basis = "Project rule" });
+
+    [RelayCommand]
+    private void RemoveSpaceType(SpaceTypeRow? row)
+    {
+        if (row is not null)
+        {
+            Basis.SpaceTypes.Remove(row);
+        }
     }
 
     private async Task LoadCatalogAsync()

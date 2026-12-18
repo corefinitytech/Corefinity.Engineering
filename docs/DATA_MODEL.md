@@ -134,6 +134,7 @@ package id and time, Revit's message; owned `BuildItems`: item id, sequence, kin
 start and end (mm, model coordinates), height, rotation, size, status (Planned, Built, NotBuilt), element `UniqueId`,
 message. Plans are never deleted.
 `ModelCatalogs`: project, model, package id, captured and received time, the catalog as JSON (latest one is used).
+`DesignBases` (D-032): one per project; revision (concurrency token, +1 per save), the design basis as JSON, who saved it and when.
 
 ## Persistence mapping
 

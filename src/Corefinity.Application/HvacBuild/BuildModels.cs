@@ -68,6 +68,9 @@ public sealed record CreatePlanRequest(ProjectId ProjectId, string DrawingPath, 
 
 public sealed record CreatePlanOutcome(BuildPlanId PlanId, string Summary, IReadOnlyList<string> Notes);
 
+/// <summary>A project's design basis and which saved revision it is (0 = the default, never saved).</summary>
+public sealed record DesignBasisView(HvacDesign.DesignBasisDocument Document, int Revision, string? UpdatedBy, DateTimeOffset? UpdatedAtUtc);
+
 public sealed record DesignOutcome(string Summary, IReadOnlyList<HvacDesign.RoomDesign> Rooms, IReadOnlyList<string> Notes, IReadOnlyList<BuildPlanId> PlanIds);
 
 public sealed record BuildPlanView(

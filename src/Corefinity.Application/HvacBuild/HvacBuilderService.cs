@@ -46,6 +46,12 @@ public interface IHvacBuilderService
     /// </summary>
     Task<DesignOutcome> DesignFromRoomsAsync(ProjectId projectId, RevitModelId modelId, CancellationToken cancellationToken);
 
+    /// <summary>The project's HVAC design basis (D-032); the default basis, revision 0, until one is saved.</summary>
+    Task<DesignBasisView> GetDesignBasisAsync(ProjectId projectId, CancellationToken cancellationToken);
+
+    /// <summary>Saves the design basis as a new revision. Throws <see cref="DomainException"/> listing what is wrong.</summary>
+    Task<string> SaveDesignBasisAsync(ProjectId projectId, HvacDesign.DesignBasisDocument basis, CancellationToken cancellationToken);
+
     Task<IReadOnlyList<BuildPlanView>> ListPlansAsync(ProjectId projectId, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<BuildItemView>> ListItemsAsync(BuildPlanId planId, CancellationToken cancellationToken);
@@ -64,6 +70,7 @@ internal sealed class HvacBuilderService(
     IBuildRuleRepository rules,
     IBuildPlanRepository plans,
     IModelCatalogRepository catalogs,
+    IDesignBasisRepository bases,
     IEnumerable<ICadReader> readers,
     IRevitExchange exchange,
     IAuditLog auditLog,
@@ -227,13 +234,14 @@ internal sealed class HvacBuilderService(
             throw new DomainException("The model's catalog has no placed rooms. Link the architectural model (or place rooms), then request the catalog again.");
         }
 
-        var (settings, missing) = HvacDesign.DesignRules.FromCatalog(catalog);
-        if (settings is null)
+        var (fromCatalog, missing) = HvacDesign.DesignRules.FromCatalog(catalog);
+        if (fromCatalog is null)
         {
             throw new DomainException(missing!);
         }
 
-        var design = HvacDesign.HvacDesigner.Design(rooms, catalog.Levels, settings);
+        var basis = await GetDesignBasisAsync(projectId, cancellationToken).ConfigureAwait(false);
+        var design = HvacDesign.HvacDesigner.Design(rooms, catalog.Levels, basis.Document.Apply(fromCatalog));
         var hash = Convert.ToHexStringLower(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(record.Content)));
         var now = clock.GetUtcNow();
         var created = new List<BuildPlanId>();
@@ -244,11 +252,58 @@ internal sealed class HvacBuilderService(
             created.Add(plan.Id);
         }
 
-        var summary = $"HVAC design for '{model.Title}': {design.Notes[0]} {created.Count} draft plan(s), one per level. Review each, then Approve and Send.";
+        var basisNote = basis.Revision == 0 ? "the default design basis (not yet saved for this project)" : $"design basis revision {basis.Revision}";
+        var summary = $"HVAC design for '{model.Title}' on {basisNote}: {design.Notes[0]} {created.Count} draft plan(s), one per level. Review each, then Approve and Send.";
         Audit(projectId, now, "build.design-created", model.Id.Value, summary.Length > 1000 ? summary[..1000] : summary);
         await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return new DesignOutcome(summary, design.Rooms, [.. design.Levels.SelectMany(l => l.Notes)], created);
     }
+
+    public async Task<DesignBasisView> GetDesignBasisAsync(ProjectId projectId, CancellationToken cancellationToken)
+    {
+        var saved = await bases.FindByProjectAsync(projectId, cancellationToken).ConfigureAwait(false);
+        if (saved is null)
+        {
+            return new DesignBasisView(HvacDesign.DesignBasisDocument.Default, 0, null, null);
+        }
+
+        var document = JsonSerializer.Deserialize<HvacDesign.DesignBasisDocument>(saved.Content, BasisJson)
+            ?? throw new DomainException("The saved design basis could not be read.");
+        return new DesignBasisView(document, saved.Revision, saved.UpdatedBy, saved.UpdatedAtUtc);
+    }
+
+    public async Task<string> SaveDesignBasisAsync(ProjectId projectId, HvacDesign.DesignBasisDocument basis, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(basis);
+        await RequireActiveProjectAsync(projectId, cancellationToken).ConfigureAwait(false);
+        var problems = basis.Validate();
+        if (problems.Count > 0)
+        {
+            throw new DomainException(string.Join(" ", problems));
+        }
+
+        var content = JsonSerializer.Serialize(basis, BasisJson);
+        var now = clock.GetUtcNow();
+        var saved = await bases.FindByProjectAsync(projectId, cancellationToken).ConfigureAwait(false);
+        if (saved is null)
+        {
+            saved = DesignBasis.Create(projectId, content, currentUser.Name, now);
+            bases.Add(saved);
+        }
+        else
+        {
+            saved.Update(content, currentUser.Name, now);
+        }
+
+        var missing = basis.MissingForLoads();
+        var summary = $"Saved design basis revision {saved.Revision} with {basis.SpaceTypes.Count} space type(s)."
+            + (missing.Count > 0 ? $" Still needed for load calculation: {string.Join(", ", missing)}." : " Complete for load calculation.");
+        Audit(projectId, now, "build.design-basis-saved", saved.Id.Value, summary);
+        await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return summary;
+    }
+
+    private static readonly JsonSerializerOptions BasisJson = new(JsonSerializerDefaults.Web) { WriteIndented = false };
 
     public async Task<IReadOnlyList<BuildPlanView>> ListPlansAsync(ProjectId projectId, CancellationToken cancellationToken)
     {

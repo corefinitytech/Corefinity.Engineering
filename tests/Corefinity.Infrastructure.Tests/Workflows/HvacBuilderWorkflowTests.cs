@@ -223,6 +223,37 @@ public sealed class HvacBuilderWorkflowTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task DesignBasis_StartsFromTheDefault_IsSavedInRevisions_AndRefusesBadValues()
+    {
+        var start = await Run(s => s.GetDesignBasisAsync(_demo.Project.Id, CancellationToken.None));
+        Assert.Equal(0, start.Revision);
+        Assert.Contains(start.Document.Standards, x => x.Reference.Contains("62.1", StringComparison.Ordinal));
+        Assert.Null(start.Document.Climate.CoolingDryBulbC);
+
+        var basis = start.Document with
+        {
+            Climate = start.Document.Climate with { Location = "Test site", LatitudeDeg = 25.3, CoolingDryBulbC = 45, CoolingCoincidentWetBulbC = 24, DailyRangeK = 10 },
+            Ducts = start.Document.Ducts with { FrictionPaPerM = 1.0 },
+        };
+        var first = await Run(s => s.SaveDesignBasisAsync(_demo.Project.Id, basis, CancellationToken.None));
+        Assert.Contains("revision 1", first, StringComparison.Ordinal);
+        Assert.Contains("U-values", first, StringComparison.Ordinal);
+        await Run(s => s.SaveDesignBasisAsync(_demo.Project.Id, basis, CancellationToken.None));
+
+        var saved = await Run(s => s.GetDesignBasisAsync(_demo.Project.Id, CancellationToken.None));
+        Assert.Equal(2, saved.Revision);
+        Assert.Equal(45, saved.Document.Climate.CoolingDryBulbC);
+        Assert.Equal(1.0, saved.Document.Ducts.FrictionPaPerM);
+        Assert.Equal(basis.SpaceTypes.Count, saved.Document.SpaceTypes.Count);
+        Assert.Equal(basis.SpaceTypes[6].EquipmentWM2, saved.Document.SpaceTypes[6].EquipmentWM2);
+
+        var wrong = basis with { Climate = basis.Climate with { CoolingCoincidentWetBulbC = 50 }, Ducts = basis.Ducts with { FrictionPaPerM = 9 } };
+        var error = await Assert.ThrowsAsync<DomainException>(() => Run(s => s.SaveDesignBasisAsync(_demo.Project.Id, wrong, CancellationToken.None)));
+        Assert.Contains("friction", error.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(2, (await Run(s => s.GetDesignBasisAsync(_demo.Project.Id, CancellationToken.None))).Revision);
+    }
+
+    [Fact]
     public async Task NotADrawing_IsRefused_AsAnInputFile()
     {
         var path = Path.Combine(_host.Root, "inputs", "plan.pdf");

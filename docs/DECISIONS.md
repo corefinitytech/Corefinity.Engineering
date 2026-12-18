@@ -352,6 +352,31 @@ air terminals and route ducts, milestone by milestone, with Autodesk default fam
   62.1 it adopts is **not yet confirmed**.
 - Not done yet: load calculation, keeping ducts clear of beams and inside the ceiling void, central plant, risers
   and shafts, editing rules in the app.
+- **Superseded in part by D-032:** duct sizing is now equal friction, and the rules come from the project's design
+  basis instead of code.
+
+## D-032 Standards-based design: the project's design basis, and ducts sized by equal friction — Accepted (requested by the owner, 2026-12-18)
+- **Why:** the owner sells to large corporate clients; the design must rest on named standards and project inputs,
+  like a consultant's, not on rules of thumb. Order of work agreed with the owner: design basis, equal-friction
+  ducts, RTS loads, zoning and system choice, beam- and ceiling-void-aware routing, shafts and risers; each tried on
+  Snowdon Towers.
+- **Design basis per project** (`DesignBasis` entity, one per project, a JSON document with a revision that goes up
+  on every save; audit `build.design-basis-saved`). Laid out like a Basis of Design: codes and standards; outdoor
+  design conditions (location, latitude, elevation, 0.4 % cooling dry bulb and coincident wet bulb, daily range,
+  99.6 % heating dry bulb, source); indoor conditions (default 24 °C, 50 % RH, 21 °C, ASHRAE 55 comfort range, to
+  confirm with the client); envelope (wall, roof and glass U, SHGC, window-to-wall ratio); system and terminal air;
+  duct criteria; space types (keywords, ASHRAE 62.1 Rp, Ra and occupancy, lighting and equipment W/m², supply rate
+  until loads, exhaust). The app's **Design basis** tab edits all of it; the designer uses only the saved basis
+  (or the default, revision 0, and says so).
+- **Nothing site-specific is assumed:** climate and envelope start empty. Saving says what loads will still need.
+  Lighting and equipment W/m² are labelled typical allowances to replace with the electrical design.
+- **Ducts by equal friction** (ASHRAE Handbook—Fundamentals, Duct Design; SMACNA HVAC Systems Duct Design): each
+  piece is the smallest size, in 50 mm steps, whose friction does not exceed the design rate (default 0.8 Pa/m),
+  with velocity limits as the noise check (trunk 7.5, branch 5 m/s) and depth up to the basis's largest duct
+  (default 400 mm, aspect ratio up to 4). Friction: Darcy–Weisbach with the Altshul–Tsal factor, galvanized steel
+  (0.09 mm), standard air; rectangular ducts through Huebscher's equivalent diameter. Trunks step down after each
+  branch; every piece of a run shares one centre line so the deepest sits at the run's bottom. When the depth limit
+  cannot carry the air at the design friction, the size says so.
 
 ---
 
