@@ -44,6 +44,12 @@ public static class HvacDesigner
     private const double ColumnToleranceMm = 100;
     private const double UnitToTrunkMm = 1200;
 
+    /// <summary>Clear space kept between a unit and the room's wall.</summary>
+    private const double UnitClearanceMm = 1200;
+
+    /// <summary>Height from the ceiling to the bottom of the lowest duct: room for the elbow that drops to each terminal.</summary>
+    private const double TerminalDropMm = 350;
+
     public static HvacDesignResult Design(IReadOnlyList<CatalogRoom> rooms, IReadOnlyList<CatalogLevel> hostLevels, HvacDesignSettings settings)
     {
         ArgumentNullException.ThrowIfNull(rooms);
@@ -113,19 +119,24 @@ public static class HvacDesigner
         }
 
         // Supply terminals and the units that feed them.
-        var supplyPoints = supplyAir > 0 ? Grid(outline, supplyAir / s.Supply.CapacityLps, s) : [];
+        // The unit stands on the trunk's line behind its start, so keep that end of the room free of terminals: the gap
+        // gives the unit's connection room for its elbows (1.25 duct sizes each) and a stub.
+        var largest = s.Equipment[^1];
+        var zones = Math.Max(1, (int)Math.Ceiling(supplyAir / largest.CapacityLps));
+        var estimatedTrunk = Width(Math.Min(supplyAir, largest.CapacityLps), s.TrunkVelocityMps, s);
+        var gap = Math.Max(UnitToTrunkMm, (2.5 * estimatedTrunk) + 600);
+        var reserve = gap + UnitClearanceMm;
+        var supplyPoints = supplyAir > 0 ? Grid(outline, supplyAir / s.Supply.CapacityLps, s, reserve, zones > 1 ? reserve : 0) : [];
         var unitCount = 0;
         var returnCount = 0;
         if (supplyPoints.Count > 0)
         {
-            var largest = s.Equipment[^1];
-            var zones = (int)Math.Ceiling(supplyAir / largest.CapacityLps);
             var spacing = Spacing(supplyPoints);
             var flowPer = supplyAir / supplyPoints.Count;
             var chunks = Chunk(supplyPoints, Math.Min(zones, supplyPoints.Count));
             var returnPoints = exhaustAir > 0 ? [] : Pick(Shifted(supplyPoints, outline, spacing, s.WallClearanceMm), (int)Math.Ceiling(supplyAir * 0.9 / s.Return.CapacityLps));
             returnCount = returnPoints.Count;
-            var supplyOffset = ceiling + 100 + (s.DuctHeightMm / 2);
+            var supplyOffset = ceiling + TerminalDropMm + (s.DuctHeightMm / 2);
             var returnOffset = supplyOffset + s.DuctHeightMm + 100;
             for (var z = 0; z < chunks.Count; z++)
             {
@@ -134,23 +145,14 @@ public static class HvacDesigner
                 var unit = s.Equipment.FirstOrDefault(e => e.CapacityLps >= zoneAir) ?? largest;
                 var fromMin = z % 2 == 0;
                 var supplyTrunkV = TrunkV(zone, spacing);
-                var zoneReturns = returnPoints.Where(p => p.X >= zone.Min(q => q.X) - (spacing / 2) - 1 && p.X <= zone.Max(q => q.X) + (spacing / 2) + 1).ToList();
-                var startU = fromMin ? zone.Min(p => p.X) - (spacing / 2) : zone.Max(p => p.X) + (spacing / 2);
                 var back = fromMin ? -1 : 1;
-                CadPoint[] candidates =
-                [
-                    new(startU + (back * UnitToTrunkMm), supplyTrunkV),
-                    new(startU + (back * 800), supplyTrunkV),
-                    new(startU, supplyTrunkV + 1000),
-                    new(startU, supplyTrunkV - 1000),
-                    new(startU + (back * 600), supplyTrunkV + 600),
-                    new(startU + (back * 600), supplyTrunkV - 600),
-                ];
-                var fits = candidates.Where(p => Inside(outline, p, 400) && supplyPoints.All(t => t.DistanceTo(p) > 700)).ToList();
-                var unitAt = fits.Count > 0 ? fits[0] : candidates[0];
-                if (fits.Count == 0)
+                var startU = fromMin ? zone.Min(p => p.X) - Math.Min(spacing / 2, 600) : zone.Max(p => p.X) + Math.Min(spacing / 2, 600);
+                var zoneReturns = returnPoints.Where(p => p.X >= zone.Min(q => q.X) - (spacing / 2) - 1 && p.X <= zone.Max(q => q.X) + (spacing / 2) + 1
+                    && (fromMin ? p.X > startU + 300 : p.X < startU - 300)).ToList();
+                var unitAt = new CadPoint(startU + (back * gap), supplyTrunkV);
+                if (!Inside(outline, unitAt, 300))
                 {
-                    noteParts.Add("no room for the unit next to its trunk inside the room; check where it stands");
+                    noteParts.Add("the unit stands close to or outside the room outline; check where it stands");
                 }
 
                 var tag = string.Create(CultureInfo.InvariantCulture, $"AHU-{Clean(room.Number, room.Name)}{(chunks.Count > 1 ? $"-{z + 1}" : string.Empty)}");
@@ -193,7 +195,7 @@ public static class HvacDesigner
             if (exhaustCount > 0)
             {
                 var spacing = Spacing(exhaustPoints);
-                var offset = ceiling + 100 + (s.DuctHeightMm * 1.5) + 100;
+                var offset = ceiling + TerminalDropMm + (s.DuctHeightMm * 1.5) + 100;
                 foreach (var p in exhaustPoints)
                 {
                     AddTerminal(items, ref sequence, s.Exhaust, label, frame, p, ceiling);
@@ -279,7 +281,7 @@ public static class HvacDesigner
     /// Terminal positions on a square grid aligned with the room, at least <c>needed</c> of them where the spacing limits
     /// allow, kept off the walls.
     /// </summary>
-    public static IReadOnlyList<CadPoint> Grid(IReadOnlyList<CadPoint> outline, double needed, HvacDesignSettings settings)
+    public static IReadOnlyList<CadPoint> Grid(IReadOnlyList<CadPoint> outline, double needed, HvacDesignSettings settings, double reserveStartMm = 0, double reserveEndMm = 0)
     {
         ArgumentNullException.ThrowIfNull(outline);
         ArgumentNullException.ThrowIfNull(settings);
@@ -289,7 +291,7 @@ public static class HvacDesigner
         List<CadPoint> points = [];
         for (var attempt = 0; attempt < 12; attempt++)
         {
-            points = GridAt(outline, spacing, Math.Min(settings.WallClearanceMm, spacing / 2));
+            points = GridAt(outline, spacing, Math.Min(settings.WallClearanceMm, spacing / 2), reserveStartMm, reserveEndMm);
             if (points.Count >= count || spacing <= settings.MinTerminalSpacingMm)
             {
                 break;
@@ -317,10 +319,16 @@ public static class HvacDesigner
         return points;
     }
 
-    private static List<CadPoint> GridAt(IReadOnlyList<CadPoint> outline, double spacing, double clearance)
+    private static List<CadPoint> GridAt(IReadOnlyList<CadPoint> outline, double spacing, double clearance, double reserveStart, double reserveEnd)
     {
         var minX = outline.Min(p => p.X);
         var maxX = outline.Max(p => p.X);
+        if (maxX - minX - reserveStart - reserveEnd > spacing / 2)
+        {
+            // Keep the reserved ends free; a room too short for that keeps its whole length.
+            minX += reserveStart;
+            maxX -= reserveEnd;
+        }
         var minY = outline.Min(p => p.Y);
         var maxY = outline.Max(p => p.Y);
         var nx = Math.Max(1, (int)Math.Floor((maxX - minX) / spacing));
