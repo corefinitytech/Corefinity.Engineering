@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:corefinity:schema:revit-catalog-request:1.0",
   "title": "Corefinity Revit catalog request 1.0",
-  "description": "Desktop to Revit: list the active model's levels, mechanical equipment and air terminal types, duct types and duct system types. Read-only in Revit.",
+  "description": "Desktop to Revit: list the active model's levels, mechanical equipment and air terminal types, duct types and duct system types. Read-only in Revit, except that the models named in linkModelPaths are linked first (origin to origin) when not linked yet.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -11,6 +11,17 @@
   "properties": {
     "header": {
       "$ref": "#/$defs/header"
+    },
+    "linkModelPaths": {
+      "type": ["array", "null"],
+      "maxItems": 20,
+      "description": "Full paths of Revit models (.rvt) to link into the active model before the catalog is read, for example the architectural model whose rooms the HVAC is designed for.",
+      "items": {
+        "type": "string",
+        "minLength": 5,
+        "maxLength": 1024,
+        "pattern": "\\.[rR][vV][tT]$"
+      }
     }
   },
   "$defs": {

@@ -38,6 +38,11 @@
             <TabItem Header="Design from building">
                 <DockPanel>
                     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                        <TextBlock DockPanel.Dock="Left" Text="Architectural model to link (.rvt):" VerticalAlignment="Center" Style="{StaticResource Muted}" Margin="0,0,8,0" />
+                        <Button DockPanel.Dock="Right" Content="Link in Revit and read its rooms" Command="{Binding LinkModelCommand}" />
+                        <TextBox Text="{Binding LinkModelPath, UpdateSourceTrigger=PropertyChanged}" VerticalContentAlignment="Center" Margin="0,0,8,0" />
+                    </DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
                             <Button Content="Design HVAC for every room" Command="{Binding DesignCommand}" Style="{StaticResource PrimaryButton}" />
                             <Button Content="Approve and send all drafts" Command="{Binding SendAllDraftsCommand}" />

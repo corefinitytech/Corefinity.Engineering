@@ -73,7 +73,9 @@ public sealed record BuildResult(
 /// <summary><see cref="ElementUniqueId"/> is set when the element was created and read back.</summary>
 public sealed record BuildItemResult(Guid ItemId, bool Built, string? ElementUniqueId, string Message);
 
-public sealed record CatalogRequest(ContractHeader Header);
+/// <param name="Header">The request header.</param>
+/// <param name="LinkModelPaths">Models to link into the active model (origin to origin) before it is read, when not linked yet.</param>
+public sealed record CatalogRequest(ContractHeader Header, IReadOnlyList<string>? LinkModelPaths = null);
 
 public sealed record ModelCatalog(
     ContractHeader Header,

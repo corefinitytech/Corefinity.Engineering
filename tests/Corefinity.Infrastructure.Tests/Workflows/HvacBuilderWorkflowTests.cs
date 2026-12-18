@@ -209,6 +209,20 @@ public sealed class HvacBuilderWorkflowTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task CatalogRequest_CanAskRevitToLinkAModel_ButOnlyAnExistingRvt()
+    {
+        var path = Path.Combine(_host.Root, "inputs", "Arch.rvt");
+        await File.WriteAllTextAsync(path, "x", TestContext.Current.CancellationToken);
+
+        await Assert.ThrowsAsync<InputFileException>(() => Run(s => s.RequestCatalogAsync(_demo.Project.Id, [Path.Combine(_host.Root, "missing.rvt")], CancellationToken.None)));
+        await Run(s => s.RequestCatalogAsync(_demo.Project.Id, [path], CancellationToken.None));
+
+        var json = await File.ReadAllTextAsync(Assert.Single(Directory.GetFiles(_demo.ToRevit, "revit-catalog-request-*.json")), TestContext.Current.CancellationToken);
+        Assert.Empty(_host.Provider.GetRequiredService<IJsonSchemaValidator>().Validate(RevitContractSchemas.Get(BuildContractTypes.CatalogRequest), json, 10));
+        Assert.Equal([path], JsonSerializer.Deserialize<CatalogRequest>(json, ContractJson.Options)!.LinkModelPaths);
+    }
+
+    [Fact]
     public async Task NotADrawing_IsRefused_AsAnInputFile()
     {
         var path = Path.Combine(_host.Root, "inputs", "plan.pdf");

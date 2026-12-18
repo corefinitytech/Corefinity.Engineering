@@ -31,7 +31,10 @@ public interface IHvacBuilderService
     Task<string> DeleteRuleAsync(BuildRuleId ruleId, CancellationToken cancellationToken);
 
     /// <summary>Asks the add-in for the active model's levels, family types, duct types and duct systems.</summary>
-    Task<string> RequestCatalogAsync(ProjectId projectId, CancellationToken cancellationToken);
+    /// <summary>Asks Revit for the active model's catalog, linking the given models into it first when not linked yet.</summary>
+    Task<string> RequestCatalogAsync(ProjectId projectId, IReadOnlyList<string>? linkModelPaths, CancellationToken cancellationToken);
+
+    Task<string> RequestCatalogAsync(ProjectId projectId, CancellationToken cancellationToken) => RequestCatalogAsync(projectId, null, cancellationToken);
 
     Task<CatalogView?> GetCatalogAsync(RevitModelId modelId, CancellationToken cancellationToken);
 
@@ -132,11 +135,20 @@ internal sealed class HvacBuilderService(
         return summary;
     }
 
-    public async Task<string> RequestCatalogAsync(ProjectId projectId, CancellationToken cancellationToken)
+    public async Task<string> RequestCatalogAsync(ProjectId projectId, IReadOnlyList<string>? linkModelPaths, CancellationToken cancellationToken)
     {
         await RequireActiveProjectAsync(projectId, cancellationToken).ConfigureAwait(false);
+        var links = (linkModelPaths ?? []).Where(p => !string.IsNullOrWhiteSpace(p)).Select(p => p.Trim().Trim('"')).ToList();
+        foreach (var link in links)
+        {
+            if (!Path.IsPathFullyQualified(link) || !link.EndsWith(".rvt", StringComparison.OrdinalIgnoreCase) || !File.Exists(link))
+            {
+                throw new InputFileException($"The model to link must be an existing .rvt file given by its full path: {link}");
+            }
+        }
+
         var now = clock.GetUtcNow();
-        var request = new CatalogRequest(new ContractHeader(BuildContractTypes.CatalogRequest, RevitContractTypes.Version, Guid.NewGuid(), projectId.Value, now));
+        var request = new CatalogRequest(new ContractHeader(BuildContractTypes.CatalogRequest, RevitContractTypes.Version, Guid.NewGuid(), projectId.Value, now), links.Count > 0 ? links : null);
         var path = exchange.Send(RevitExchangeFolder.FileName(request.Header.ContractType, request.Header.PackageId), JsonSerializer.Serialize(request, ContractJson.Options));
         Audit(projectId, now, "build.catalog-requested", projectId.Value, "Asked Revit for the active model's levels, family types, duct types and duct systems.");
         await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);

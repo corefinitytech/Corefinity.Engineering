@@ -125,6 +125,9 @@ public sealed partial class HvacBuilderViewModel(UseCaseRunner runner, ProjectCo
     private int _selectedTab;
 
     [ObservableProperty]
+    private string _linkModelPath = string.Empty;
+
+    [ObservableProperty]
     private string _designInfo = "Reads the rooms of the selected model and of the models linked into it (request the catalog first), works out each room's air from editable ASHRAE 62.1 rules, lays out diffusers and grilles, puts a unit in each room and routes sized supply, return and exhaust ducts above the ceiling. Makes one draft build plan per level for you to review.";
 
     public ObservableCollection<RoomDesign> DesignRooms { get; } = [];
@@ -304,6 +307,19 @@ public sealed partial class HvacBuilderViewModel(UseCaseRunner runner, ProjectCo
         await LoadPlansAsync(outcome.PlanId).ConfigureAwait(true);
         PlanNotes = string.Join(Environment.NewLine, outcome.Notes);
         StatusMessage = outcome.Summary + " Review the items, then Approve.";
+    });
+
+    [RelayCommand]
+    private Task LinkModelAsync() => ExecuteAsync(async () =>
+    {
+        if (ProjectContext.Current is not { } project)
+        {
+            return;
+        }
+
+        var path = LinkModelPath.Trim().Trim('"');
+        await Runner.RunAsync<IHvacBuilderService, string>((s, ct) => s.RequestCatalogAsync(project.Id, [path], ct)).ConfigureAwait(true);
+        StatusMessage = $"Asked Revit to link {System.IO.Path.GetFileName(path)} into the active model (origin to origin) and send the catalog with its rooms. When Revit has answered, press Receive from Revit, then Design HVAC for every room.";
     });
 
     [RelayCommand]
