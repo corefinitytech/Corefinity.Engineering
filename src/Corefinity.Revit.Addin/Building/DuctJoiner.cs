@@ -6,23 +6,25 @@ namespace Corefinity.Revit.Addin.Building;
 /// <summary>
 /// Joins duct ends that meet with fittings from each duct type's routing preferences (D-030): two ends make an elbow
 /// (or a union when they are in line), three make a tee (the two in line are the main), four make a cross. Each joint
-/// is its own sub-transaction, so a joint Revit refuses leaves the ducts unjoined and is reported. API thread only,
-/// inside an open transaction.
+/// is its own transaction (see <see cref="IsolatedTransaction"/>), because Revit reports some joints it cannot keep
+/// (a fitting longer than the duct it sits on) only when a transaction ends: such a joint is rolled back alone,
+/// reported, and the rest of the build stays. API thread only, outside a transaction (inside the build's group).
 /// </summary>
 internal static class DuctJoiner
 {
     public static string Join(Document document, IReadOnlyList<ElementId> ductIds, double tolerance)
     {
-        var ends = new List<Connector>();
+        // Ends are remembered by duct and position: connector objects do not survive a rolled-back transaction.
+        var ends = new List<(ElementId Duct, XYZ Origin)>();
         foreach (var id in ductIds)
         {
             if (document.GetElement(id) is Duct duct)
             {
-                ends.AddRange(duct.ConnectorManager.Connectors.Cast<Connector>().Where(c => c.ConnectorType == ConnectorType.End && !c.IsConnected));
+                ends.AddRange(duct.ConnectorManager.Connectors.Cast<Connector>().Where(c => c.ConnectorType == ConnectorType.End && !c.IsConnected).Select(c => (id, c.Origin)));
             }
         }
 
-        var groups = new List<List<Connector>>();
+        var groups = new List<List<(ElementId Duct, XYZ Origin)>>();
         foreach (var end in ends)
         {
             var group = groups.FirstOrDefault(g => g[0].Origin.DistanceTo(end.Origin) <= tolerance);
@@ -46,34 +48,39 @@ internal static class DuctJoiner
                 continue;
             }
 
-            using var sub = new SubTransaction(document);
-            sub.Start();
-            try
+            string? why = null;
+            var error = IsolatedTransaction.Run(document, "Corefinity: join ducts", () =>
             {
-                var fitting = group.Count switch
+                var connectors = group.Select(e => Find(document, e.Duct, e.Origin)).ToList();
+                if (connectors.Any(c => c is null))
                 {
-                    2 when InLine(group[0], group[1]) => document.Create.NewUnionFitting(group[0], group[1]),
-                    2 => document.Create.NewElbowFitting(group[0], group[1]),
-                    3 => Tee(document, group),
-                    4 => Cross(document, group),
+                    why = "a duct end moved";
+                    return;
+                }
+
+                var g = connectors.Select(c => c!).ToList();
+                var fitting = g.Count switch
+                {
+                    2 when InLine(g[0], g[1]) => document.Create.NewUnionFitting(g[0], g[1]),
+                    2 => document.Create.NewElbowFitting(g[0], g[1]),
+                    3 => Tee(document, g),
+                    4 => Cross(document, g),
                     _ => null,
                 };
                 if (fitting is null)
                 {
-                    sub.RollBack();
-                    refused++;
-                    reasons.Add($"{group.Count} ducts meet at one point");
-                    continue;
+                    why = $"{g.Count} ducts meet at one point";
                 }
-
-                sub.Commit();
+            });
+            if (error is null && why is null)
+            {
                 made++;
             }
-            catch (Autodesk.Revit.Exceptions.ApplicationException ex)
+            else
             {
-                sub.RollBack();
                 refused++;
-                reasons.Add(ex.Message);
+                reasons.Add(why ?? error!);
+                Logging.AddinLog.Warning($"Duct joint at {group[0].Origin.X * 304.8:0},{group[0].Origin.Y * 304.8:0} mm not made: {why ?? error}");
             }
         }
 
@@ -85,6 +92,11 @@ internal static class DuctJoiner
 
         return note + $"; {open} open duct end(s).";
     }
+
+    private static Connector? Find(Document document, ElementId ductId, XYZ origin) =>
+        (document.GetElement(ductId) as Duct)?.ConnectorManager.Connectors.Cast<Connector>()
+            .Where(c => c.ConnectorType == ConnectorType.End && !c.IsConnected && c.Origin.DistanceTo(origin) < 1e-6)
+            .FirstOrDefault();
 
     private static bool InLine(Connector a, Connector b) =>
         a.CoordinateSystem.BasisZ.DotProduct(b.CoordinateSystem.BasisZ) < -0.999;

@@ -25,7 +25,8 @@ public sealed record RoomDesign(
     double? SensibleLoadW = null,
     double? CoilLoadKw = null,
     int? PeakHour = null,
-    RoomLoad? Load = null);
+    RoomLoad? Load = null,
+    string? ServedBy = null);
 
 /// <summary>The build items for one level. <see cref="ElevationMm"/> lets Revit create the level when missing.</summary>
 public sealed record LevelDesign(string LevelName, double ElevationMm, IReadOnlyList<BuildItem> Items, IReadOnlyList<string> Notes);
@@ -47,8 +48,8 @@ public sealed record HvacDesignResult(IReadOnlyList<RoomDesign> Rooms, IReadOnly
 public static class HvacDesigner
 {
     private const double LevelMatchToleranceMm = 100;
-    private const double ColumnToleranceMm = 100;
-    private const double UnitToTrunkMm = 1200;
+    internal const double ColumnToleranceMm = 100;
+    internal const double UnitToTrunkMm = 1200;
 
     /// <summary>Supplied rooms smaller than this get no unit of their own.</summary>
 
@@ -56,7 +57,7 @@ public static class HvacDesigner
     private const double UnitClearanceMm = 1200;
 
     /// <summary>Height from the ceiling to the bottom of the lowest duct: room for the elbow that drops to each terminal.</summary>
-    private const double TerminalDropMm = 350;
+    internal const double TerminalDropMm = 350;
 
     public static HvacDesignResult Design(IReadOnlyList<CatalogRoom> rooms, IReadOnlyList<CatalogLevel> hostLevels, HvacDesignSettings settings)
     {
@@ -73,9 +74,24 @@ public static class HvacDesigner
             var items = new List<BuildItem>();
             var levelNotes = new List<string>();
             var sequence = 0;
-            foreach (var room in group.OrderBy(r => r.Number, StringComparer.Ordinal).ThenBy(r => r.Name, StringComparer.Ordinal))
+            var levelRooms = group.OrderBy(r => r.Number, StringComparer.Ordinal).ThenBy(r => r.Name, StringComparer.Ordinal).ToList();
+            var shared = settings.Zoned ? new SharedLevel(SharedBottom(levelRooms, settings), settings.DuctHeightMm) : null;
+            var first = roomDesigns.Count;
+            foreach (var room in levelRooms)
             {
-                roomDesigns.Add(DesignRoom(room, levelName, settings, context, items, levelNotes, ref sequence));
+                roomDesigns.Add(DesignRoom(room, levelName, settings, context, items, levelNotes, ref sequence, shared));
+            }
+
+            if (shared is { Rooms.Count: > 0 })
+            {
+                var servedBy = Zoning.Plan(levelName, levelRooms, shared, settings, items, levelNotes, ref sequence);
+                for (var i = first; i < roomDesigns.Count; i++)
+                {
+                    if (servedBy.TryGetValue(roomDesigns[i].Number + "\n" + roomDesigns[i].Name, out var tag))
+                    {
+                        roomDesigns[i] = roomDesigns[i] with { ServedBy = tag, Note = string.IsNullOrEmpty(roomDesigns[i].Note) ? $"served by {tag}" : $"served by {tag}; {roomDesigns[i].Note}" };
+                    }
+                }
             }
 
             if (items.Count > 0)
@@ -85,8 +101,9 @@ public static class HvacDesigner
         }
 
         var served = roomDesigns.Count(r => r.SupplyTerminals + r.ExhaustTerminals > 0);
+        var units = levels.Sum(l => l.Items.Count(i => i.Kind == BuildElementKind.Equipment));
         notes.Add(string.Create(CultureInfo.InvariantCulture,
-            $"{rooms.Count} room(s) on {levels.Count} level(s); {served} served. Outdoor air {roomDesigns.Sum(r => r.OutdoorAirLps):0} L/s, supply {roomDesigns.Sum(r => r.SupplyLps):0} L/s, exhaust {roomDesigns.Sum(r => r.ExhaustLps):0} L/s."));
+            $"{rooms.Count} room(s) on {levels.Count} level(s); {served} served by {units} unit(s){(settings.Zoned ? " (zoned: rooms share a unit unless their space type has its own)" : " (a unit per room)")}. Outdoor air {roomDesigns.Sum(r => r.OutdoorAirLps):0} L/s, supply {roomDesigns.Sum(r => r.SupplyLps):0} L/s, exhaust {roomDesigns.Sum(r => r.ExhaustLps):0} L/s."));
         var loaded = roomDesigns.Where(r => r.CoilLoadKw is not null).ToList();
         notes.Add(loaded.Count > 0
             ? string.Create(CultureInfo.InvariantCulture, $"Cooling by RTS for {loaded.Count} room(s): room sensible {loaded.Sum(r => r.SensibleLoadW!.Value) / 1000:0.0} kW, coil {loaded.Sum(r => r.CoilLoadKw!.Value):0.0} kW ({loaded.Sum(r => r.CoilLoadKw!.Value) / 3.517:0.0} TR).{context.Note}")
@@ -107,7 +124,16 @@ public static class HvacDesigner
         return (name, room.LevelElevationMm);
     }
 
-    private static RoomDesign DesignRoom(CatalogRoom room, string levelName, HvacDesignSettings s, LoadContext context, List<BuildItem> items, List<string> notes, ref int sequence)
+    /// <summary>The ceiling a room's terminals sit in: the room's own, else the basis default within the room's height.</summary>
+    internal static double CeilingOf(CatalogRoom room, HvacDesignSettings s) =>
+        room.CeilingMm is > 1800 and var c ? c : Math.Min(s.DefaultCeilingMm, Math.Max(2100, room.HeightMm - 600));
+
+    /// <summary>Bottom of the shared supply ducts on a level: above the highest ceiling of the rooms that may share a unit.</summary>
+    private static double SharedBottom(IReadOnlyList<CatalogRoom> rooms, HvacDesignSettings s) =>
+        rooms.Where(r => DesignRules.Classify(r.Name, s.RoomTypes) is { Served: true, OwnUnit: false })
+            .Select(r => CeilingOf(r, s)).DefaultIfEmpty(s.DefaultCeilingMm).Max() + TerminalDropMm;
+
+    private static RoomDesign DesignRoom(CatalogRoom room, string levelName, HvacDesignSettings s, LoadContext context, List<BuildItem> items, List<string> notes, ref int sequence, SharedLevel? shared)
     {
         var rule = DesignRules.Classify(room.Name, s.RoomTypes);
         var label = $"{room.Number} {room.Name}".Trim();
@@ -120,7 +146,7 @@ public static class HvacDesigner
             return Result(0, 0, 0, 0, 0, 0, 0, "Not served.");
         }
 
-        if (rule.ExhaustLpsM2 <= 0 && room.AreaM2 < s.MinUnitRoomM2)
+        if (shared is null && rule.ExhaustLpsM2 <= 0 && room.AreaM2 < s.MinUnitRoomM2)
         {
             return Result(0, 0, 0, 0, 0, 0, 0, string.Create(CultureInfo.InvariantCulture, $"Smaller than {s.MinUnitRoomM2} m²: no unit of its own; serve it from a neighbouring room or by transfer air."));
         }
@@ -135,7 +161,7 @@ public static class HvacDesigner
             supplyAir = Math.Max(outdoor, load.SupplyLps(basis.Indoor.CoolingC, (basis.Loads ?? LoadBasis.Default).SupplyAirC));
         }
         var exhaustAir = rule.ExhaustLpsM2 * room.AreaM2;
-        var ceiling = room.CeilingMm is > 1800 and var c ? c : Math.Min(s.DefaultCeilingMm, Math.Max(2100, room.HeightMm - 600));
+        var ceiling = CeilingOf(room, s);
         var frame = Frame.Of(room.Outline);
         var outline = room.Outline.Select(frame.ToLocal).ToList();
         var noteParts = new List<string>();
@@ -148,6 +174,39 @@ public static class HvacDesigner
         // The unit stands on the trunk's line behind its start, so keep that end of the room free of terminals: the gap
         // gives the unit's connection room for its elbows (1.25 duct sizes each) and a stub.
         var largest = s.Equipment[^1];
+        if (shared is not null && !rule.OwnUnit && supplyAir > 0 && supplyAir <= largest.CapacityLps)
+        {
+            // Zoned: terminals and the room's own runs; the zone's unit and main ducts come after every room of the level.
+            List<CadPoint> points = [.. Grid(outline, supplyAir / s.Supply.CapacityLps, s)];
+            var sharedReturns = new List<CadPoint>();
+            if (points.Count > 0)
+            {
+                foreach (var p in points)
+                {
+                    AddTerminal(items, ref sequence, s.Supply, label, frame, p, ceiling);
+                }
+
+                if (exhaustAir <= 0)
+                {
+                    sharedReturns = Pick(Shifted(points, outline, Spacing(points), s.WallClearanceMm), (int)Math.Ceiling(supplyAir * s.ReturnAirFraction / s.Return.CapacityLps));
+                    foreach (var p in sharedReturns)
+                    {
+                        AddTerminal(items, ref sequence, s.Return, label, frame, p, ceiling);
+                    }
+                }
+
+                shared.Rooms.Add(new SharedRoom(room, rule, label, frame, points, sharedReturns, supplyAir, exhaustAir > 0 ? 0 : supplyAir * s.ReturnAirFraction, outdoor));
+            }
+
+            var sharedExhaust = Exhaust(room, label, s, frame, outline, points, exhaustAir, ceiling, shared.ExhaustBottom, items, noteParts, ref sequence);
+            if (noteParts.Count > 0)
+            {
+                notes.Add($"{label}: {string.Join("; ", noteParts)}.");
+            }
+
+            return Result(outdoor, supplyAir, exhaustAir, points.Count, sharedReturns.Count, sharedExhaust, 0, string.Join("; ", noteParts));
+        }
+
         var zones = Math.Max(1, (int)Math.Ceiling(supplyAir / largest.CapacityLps));
         var estimatedTrunk = DuctSizer.Size(Math.Min(supplyAir, largest.CapacityLps), s.FrictionPaPerM, s.TrunkVelocityMps, s.DuctHeightMm).WidthMm;
         var gap = Math.Max(UnitToTrunkMm, (2.5 * estimatedTrunk) + 600);
@@ -210,28 +269,8 @@ public static class HvacDesigner
             }
         }
 
-        // Exhaust grilles, ducted to an open end at the room edge for a fan or shaft.
-        var exhaustCount = 0;
-        if (exhaustAir > 0)
-        {
-            var exhaustPoints = supplyPoints.Count > 0
-                ? Pick(Shifted(supplyPoints, outline, Spacing(supplyPoints), s.WallClearanceMm), (int)Math.Ceiling(exhaustAir / s.Exhaust.CapacityLps))
-                : Grid(outline, exhaustAir / s.Exhaust.CapacityLps, s);
-            exhaustCount = exhaustPoints.Count;
-            if (exhaustCount > 0)
-            {
-                var spacing = Spacing(exhaustPoints);
-                var offset = ceiling + TerminalDropMm + (supplyPoints.Count > 0 ? s.DuctHeightMm + 100 : 0);
-                foreach (var p in exhaustPoints)
-                {
-                    AddTerminal(items, ref sequence, s.Exhaust, label, frame, p, ceiling);
-                }
-
-                Fishbone(items, ref sequence, $"Design: {label} exhaust", s, s.ExhaustSystem, frame, exhaustPoints, exhaustAir / exhaustCount, TrunkV(exhaustPoints, spacing),
-                    exhaustPoints.Min(p => p.X) - (spacing / 2), true, offset);
-                noteParts.Add("exhaust duct ends open at the room edge for a fan or shaft");
-            }
-        }
+        var exhaustCount = Exhaust(room, label, s, frame, outline, supplyPoints, exhaustAir, ceiling,
+            ceiling + TerminalDropMm + (supplyPoints.Count > 0 ? s.DuctHeightMm + 100 : 0), items, noteParts, ref sequence);
 
         if (noteParts.Count > 0)
         {
@@ -241,7 +280,37 @@ public static class HvacDesigner
         return Result(outdoor, supplyAir, exhaustAir, supplyPoints.Count, returnCount, exhaustCount, unitCount, string.Join("; ", noteParts));
     }
 
-    private static void AddTerminal(List<BuildItem> items, ref int sequence, TerminalChoice terminal, string label, Frame frame, CadPoint local, double ceiling)
+    /// <summary>Exhaust grilles, ducted to an open end at the room edge for a fan or shaft.</summary>
+    private static int Exhaust(CatalogRoom room, string label, HvacDesignSettings s, Frame frame, List<CadPoint> outline, IReadOnlyList<CadPoint> supplyPoints,
+        double exhaustAir, double ceiling, double bottomMm, List<BuildItem> items, List<string> noteParts, ref int sequence)
+    {
+        _ = room;
+        if (exhaustAir <= 0)
+        {
+            return 0;
+        }
+
+        var exhaustPoints = supplyPoints.Count > 0
+            ? Pick(Shifted(supplyPoints, outline, Spacing(supplyPoints), s.WallClearanceMm), (int)Math.Ceiling(exhaustAir / s.Exhaust.CapacityLps))
+            : [.. Grid(outline, exhaustAir / s.Exhaust.CapacityLps, s)];
+        if (exhaustPoints.Count == 0)
+        {
+            return 0;
+        }
+
+        var spacing = Spacing(exhaustPoints);
+        foreach (var p in exhaustPoints)
+        {
+            AddTerminal(items, ref sequence, s.Exhaust, label, frame, p, ceiling);
+        }
+
+        Fishbone(items, ref sequence, $"Design: {label} exhaust", s, s.ExhaustSystem, frame, exhaustPoints, exhaustAir / exhaustPoints.Count, TrunkV(exhaustPoints, spacing),
+            exhaustPoints.Min(p => p.X) - (spacing / 2), true, bottomMm);
+        noteParts.Add("exhaust duct ends open at the room edge for a fan or shaft");
+        return exhaustPoints.Count;
+    }
+
+    internal static void AddTerminal(List<BuildItem> items, ref int sequence, TerminalChoice terminal, string label, Frame frame, CadPoint local, double ceiling)
     {
         var world = frame.ToWorld(local);
         items.Add(BuildItem.Designed(++sequence, BuildElementKind.AirTerminal, null, $"Design: {label}", terminal.FamilyName, terminal.TypeName, null,
@@ -255,8 +324,8 @@ public static class HvacDesigner
     /// branch piece for the terminals beyond it. All pieces share one centre line, so the deepest sits on
     /// <paramref name="bottomMm"/>.
     /// </summary>
-    private static void Fishbone(List<BuildItem> items, ref int sequence, string source, HvacDesignSettings s, string system, Frame frame,
-        IReadOnlyList<CadPoint> terminals, double flowPerTerminal, double trunkV, double startU, bool fromMin, double bottomMm)
+    internal static void Fishbone(List<BuildItem> items, ref int sequence, string source, HvacDesignSettings s, string system, Frame frame,
+        IReadOnlyList<CadPoint> terminals, double flowPerTerminal, double trunkV, double startU, bool fromMin, double bottomMm, double? centreMm = null)
     {
         var segments = new List<(CadPoint A, CadPoint B, bool Trunk)>();
         var columns = Columns(terminals);
@@ -310,7 +379,7 @@ public static class HvacDesigner
             return;
         }
 
-        var centre = bottomMm + (sized.Max(x => x.Size.HeightMm) / 2);
+        var centre = centreMm ?? bottomMm + (sized.Max(x => x.Size.HeightMm) / 2);
         foreach (var (a, b, size) in sized)
         {
             var wa = frame.ToWorld(a);
@@ -394,7 +463,7 @@ public static class HvacDesigner
         return points;
     }
 
-    private static List<CadPoint> Shifted(IReadOnlyList<CadPoint> points, IReadOnlyList<CadPoint> outline, double spacing, double clearance)
+    internal static List<CadPoint> Shifted(IReadOnlyList<CadPoint> points, IReadOnlyList<CadPoint> outline, double spacing, double clearance)
     {
         foreach (var (dx, dy) in new[] { (spacing / 2, 0.0), (-spacing / 2, 0.0), (0.0, spacing / 2), (0.0, -spacing / 2) })
         {
@@ -409,7 +478,7 @@ public static class HvacDesigner
     }
 
     /// <summary>Takes <paramref name="count"/> points spread evenly through the list.</summary>
-    private static List<CadPoint> Pick(List<CadPoint> points, int count)
+    internal static List<CadPoint> Pick(List<CadPoint> points, int count)
     {
         if (points.Count <= count)
         {
@@ -427,7 +496,7 @@ public static class HvacDesigner
         return [.. ordered.Chunk(size).Select(c => c.ToList())];
     }
 
-    private static List<List<CadPoint>> Columns(IReadOnlyList<CadPoint> points)
+    internal static List<List<CadPoint>> Columns(IReadOnlyList<CadPoint> points)
     {
         var columns = new List<List<CadPoint>>();
         foreach (var p in points.OrderBy(p => p.X))
@@ -446,7 +515,7 @@ public static class HvacDesigner
     }
 
     /// <summary>The trunk runs between the two middle rows of terminals, never over a row.</summary>
-    private static double TrunkV(IReadOnlyList<CadPoint> points, double spacing)
+    internal static double TrunkV(IReadOnlyList<CadPoint> points, double spacing)
     {
         var rows = points.Select(p => p.Y).OrderBy(y => y).Aggregate(new List<double>(), (acc, y) =>
         {
@@ -466,7 +535,7 @@ public static class HvacDesigner
         return (rows[m - 1] + rows[m]) / 2;
     }
 
-    private static double Spacing(IReadOnlyList<CadPoint> points)
+    internal static double Spacing(IReadOnlyList<CadPoint> points)
     {
         var xs = points.Select(p => p.X).Distinct().OrderBy(x => x).ToList();
         var ys = points.Select(p => p.Y).Distinct().OrderBy(y => y).ToList();
@@ -474,13 +543,13 @@ public static class HvacDesigner
         return gaps.Count > 0 ? gaps.Min() : 3000;
     }
 
-    private static bool OnSegment(CadPoint a, CadPoint b, CadPoint p)
+    internal static bool OnSegment(CadPoint a, CadPoint b, CadPoint p)
     {
         var length = a.DistanceTo(b);
         return Math.Abs(a.DistanceTo(p) + p.DistanceTo(b) - length) < 1;
     }
 
-    private static string Clean(string number, string name)
+    internal static string Clean(string number, string name)
     {
         var text = string.IsNullOrWhiteSpace(number) ? name : number;
         return new string([.. text.Where(char.IsLetterOrDigit).Take(20)]);
@@ -535,10 +604,10 @@ public static class HvacDesigner
         return sum / 2;
     }
 
-    private static CadPoint Centroid(IReadOnlyList<CadPoint> polygon) => new(polygon.Average(p => p.X), polygon.Average(p => p.Y));
+    internal static CadPoint Centroid(IReadOnlyList<CadPoint> polygon) => new(polygon.Average(p => p.X), polygon.Average(p => p.Y));
 
     /// <summary>A frame aligned with the room's longest wall, so grids and ducts run parallel to the walls.</summary>
-    private sealed record Frame(double OriginX, double OriginY, double Angle)
+    internal sealed record Frame(double OriginX, double OriginY, double Angle)
     {
         public double Degrees => Math.Round(Angle * 180 / Math.PI, 4);
 
@@ -564,7 +633,9 @@ public static class HvacDesigner
             return new Frame(outline.Average(p => p.X), outline.Average(p => p.Y), Math.Abs(angle) < 1e-4 ? 0 : angle);
         }
 
-        public CadPoint ToLocal(CatalogPoint p)
+        public CadPoint ToLocal(CatalogPoint p) => ToLocal(new CadPoint(p.X, p.Y));
+
+        public CadPoint ToLocal(CadPoint p)
         {
             var dx = p.X - OriginX;
             var dy = p.Y - OriginY;

@@ -187,8 +187,6 @@ internal static class BuildExecutor
 
             document.Regenerate();
             ductIds = plans.Where(p => p.DuctType is not null && created.ContainsKey(p.Item.ItemId)).Select(p => created[p.Item.ItemId]).ToList();
-            fittingNote = DuctJoiner.Join(document, ductIds, JoinTolerance);
-            document.Regenerate();
             terminalIds = plans.Where(p => p.Item.Kind == BuildItemKind.AirTerminal && created.ContainsKey(p.Item.ItemId)).Select(p => created[p.Item.ItemId]).ToList();
             equipmentIds = plans.Where(p => p.Item.Kind == BuildItemKind.Equipment && created.ContainsKey(p.Item.ItemId)).Select(p => created[p.Item.ItemId]).ToList();
 
@@ -200,10 +198,11 @@ internal static class BuildExecutor
             }
         }
 
-        // An equipment route Revit rejects only when its own transaction ends, so each one is separate and the build
+        // A joint or route Revit rejects only when its own transaction ends, so each one is separate and the build
         // above stays whatever happens to them.
         try
         {
+            fittingNote = DuctJoiner.Join(document, ductIds, JoinTolerance);
             fittingNote += TerminalConnector.Connect(document, level, terminalIds, ductIds, ConnectTolerance);
             fittingNote += EquipmentConnector.Connect(document, level, equipmentIds, ductIds);
         }

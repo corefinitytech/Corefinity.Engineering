@@ -71,6 +71,7 @@
                                     <DataGridTextColumn Header="Return" Binding="{Binding ReturnTerminals}" Width="55" />
                                     <DataGridTextColumn Header="Exhaust" Binding="{Binding ExhaustTerminals}" Width="60" />
                                     <DataGridTextColumn Header="Units" Binding="{Binding Units}" Width="45" />
+                                    <DataGridTextColumn Header="Served by" Binding="{Binding ServedBy}" Width="110" />
                                     <DataGridTextColumn Header="Room sensible W" Binding="{Binding SensibleLoadW}" Width="105" />
                                     <DataGridTextColumn Header="Coil kW" Binding="{Binding CoilLoadKw}" Width="60" />
                                     <DataGridTextColumn Header="Peak hour" Binding="{Binding PeakHour}" Width="70" />
@@ -335,6 +336,7 @@
                                     <DataGridTextColumn Header="Space type" Binding="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Width="150" />
                                     <DataGridTextColumn Header="Keywords (comma separated)" Binding="{Binding Keywords, UpdateSourceTrigger=PropertyChanged}" Width="190" />
                                     <DataGridCheckBoxColumn Header="Served" Binding="{Binding Served, UpdateSourceTrigger=PropertyChanged}" Width="55" />
+                                    <DataGridCheckBoxColumn Header="Own unit" Binding="{Binding OwnUnit, UpdateSourceTrigger=PropertyChanged}" Width="70" />
                                     <DataGridTextColumn Header="L/s·person" Binding="{Binding PeopleRateLps}" Width="82" />
                                     <DataGridTextColumn Header="L/s·m²" Binding="{Binding AreaRateLpsM2}" Width="62" />
                                     <DataGridTextColumn Header="People /100 m²" Binding="{Binding OccupantsPer100M2}" Width="110" />

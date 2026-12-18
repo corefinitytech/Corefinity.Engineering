@@ -57,6 +57,9 @@ public sealed partial class SpaceTypeRow : ObservableObject
     [ObservableProperty]
     private string _basis = string.Empty;
 
+    [ObservableProperty]
+    private bool _ownUnit;
+
     public static SpaceTypeRow From(RoomTypeRule rule) => new()
     {
         Name = rule.Name,
@@ -70,6 +73,7 @@ public sealed partial class SpaceTypeRow : ObservableObject
         CoolingSupplyLpsM2 = rule.CoolingSupplyLpsM2,
         ExhaustLpsM2 = rule.ExhaustLpsM2,
         Basis = rule.Basis,
+        OwnUnit = rule.OwnUnit,
     };
 
     public RoomTypeRule ToRule() => new(
@@ -83,7 +87,8 @@ public sealed partial class SpaceTypeRow : ObservableObject
         ExhaustLpsM2,
         Basis.Trim(),
         LightingWM2,
-        EquipmentWM2);
+        EquipmentWM2,
+        OwnUnit);
 }
 
 /// <summary>
@@ -96,7 +101,7 @@ public sealed partial class DesignBasisEditor : ObservableObject
 
     public ObservableCollection<SpaceTypeRow> SpaceTypes { get; } = [];
 
-    public IReadOnlyList<string> SystemTypes { get; } = [DesignBasisDocument.AirHandlingUnitPerZone];
+    public IReadOnlyList<string> SystemTypes { get; } = [DesignBasisDocument.AirHandlingUnitPerZone, DesignBasisDocument.AirHandlingUnitPerRoom];
 
     [ObservableProperty]
     private string _revisionInfo = "Default design basis, not yet saved for this project.";

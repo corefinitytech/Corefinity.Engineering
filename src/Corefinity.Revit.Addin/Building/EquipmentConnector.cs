@@ -18,8 +18,9 @@ namespace Corefinity.Revit.Addin.Building;
 /// </summary>
 internal static class EquipmentConnector
 {
-    /// <summary>How far (feet, 3 m) in plan a duct end may be from the connector it is routed to.</summary>
-    private const double MaxPlanDistance = 3000 / 304.8;
+    /// <summary>How far (feet, 4.5 m) in plan a duct end may be from the connector it is routed to: a zone unit's lead
+    /// leaves room for two elbows of a trunk up to about 1.1 m wide.</summary>
+    private const double MaxPlanDistance = 4500 / 304.8;
 
     /// <summary>Straight run out of a sideways connector before turning (feet, 300 mm), at least <see cref="StubSizes"/> duct sizes.</summary>
     private const double Stub = 300 / 304.8;

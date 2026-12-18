@@ -398,6 +398,29 @@ air terminals and route ducts, milestone by milestone, with Autodesk default fam
   under the roof when no room of a higher level covers its centre. When the model has no windows at all, the basis's
   window-to-wall ratio is used.
 
+## D-033 Zoning: rooms share an air handling unit per zone — Accepted (requested by the owner, 2026-12-18)
+- **Why:** one unit per room is not how large buildings are served; consultants group rooms into zones on one air
+  handling unit in a plant room, with supply and return mains along the corridor.
+- **System type in the design basis:** "Air handling unit per zone" (the default) or "Air handling unit per room".
+  Space types carry **Own unit** (default on for residential units): those rooms keep a unit of their own, as a flat
+  has its own fan coil.
+- **Zones:** per level, rooms that are not own-unit and need no more air than the largest loaded unit are grouped
+  along the level, in order, until the next room would exceed that unit's capacity. Each zone gets one unit, the
+  smallest loaded type that carries the zone (`AHU-<level>-<n>`), in the nearest room named mechanical, plant, AHU,
+  fan room or HVAC; with none, at the end of the main, and the plan says so.
+- **Mains:** along the zone's largest corridor (its terminals hang off the main), else along the median line of the
+  zone's rooms; a lead from the unit, the main, and square branches to each room's run. Each piece carries the air
+  beyond it and is sized by equal friction (trunk velocity on the main, branch velocity on branches). Return mains
+  follow the supply; exhaust stays per room. Supply, return and exhaust sit at fixed heights per level above the
+  highest ceiling of the zoned rooms (350 mm clear), one duct depth plus 100 mm apart.
+- **Buildable fittings:** every leg next to an elbow or tee is at least the duct's width plus 300 mm: a room's run
+  square to the main is carried out to it; a run along the main is moved off it or its start lengthened so its jog
+  and take-off leave room for the fittings; take-offs keep the main's width plus 300 mm apart.
+- **Revit:** each duct joint is its own transaction; a joint Revit refuses is rolled back alone and reported, and
+  the rest of the level is kept. A unit's lead may be up to 4.5 m in plan.
+- Not included: ASHRAE 62.1 multiple-zone outdoor air correction (system ventilation efficiency), zoning by
+  orientation or schedule, fan static pressure.
+
 ---
 
 ## Open items carried from master context §18

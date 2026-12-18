@@ -204,7 +204,7 @@ public sealed class HvacBuilderWorkflowTests : IAsyncLifetime
         Assert.Empty(_host.Provider.GetRequiredService<IJsonSchemaValidator>().Validate(RevitContractSchemas.Get(BuildContractTypes.BuildPackage), json, 10));
         var package = JsonSerializer.Deserialize<BuildPackage>(json, ContractJson.Options)!;
         Assert.Equal(("L2", 4000d), (package.LevelName, package.LevelElevationMm));
-        Assert.Contains(package.Items, i => i.Kind == BuildItemKind.Equipment && i.Mark == "AHU-201");
+        Assert.Contains(package.Items, i => i.Kind == BuildItemKind.Equipment && i.Mark == "AHU-L2-1"); // zoned by default: the level's rooms share a unit
         Assert.Contains(package.Items, i => i.Kind == BuildItemKind.Duct);
     }
 

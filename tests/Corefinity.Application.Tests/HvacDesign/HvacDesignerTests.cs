@@ -217,4 +217,78 @@ public sealed class HvacDesignerTests
     [InlineData("Large", 0)]
     public void EquipmentCapacity_IsReadFromTheTypeNameAsNominalTons(string type, double expected) =>
         Assert.Equal(expected, DesignRules.NominalCapacityLps(type));
+    [Fact]
+    public void Zoned_RoomsShareOneUnitInThePlantRoom_WithConnectedSupplyAndReturnMains()
+    {
+        CatalogRoom[] rooms =
+        [
+            Room("C1", "Corridor", 30000, 2400),
+            Room("101", "Office", 7000, 6000, 0, 2400),
+            Room("102", "Office", 7000, 6000, 7500, 2400),
+            Room("103", "Office", 7000, 6000, 15000, 2400),
+            Room("104", "Office", 7000, 6000, 22500, 2400),
+            Room("M1", "Mechanical Room", 5000, 6000, 30000, 0),
+        ];
+        var catalog = Catalog(rooms);
+        var settings = Settings(catalog) with { Zoned = true };
+
+        var result = HvacDesigner.Design(rooms, catalog.Levels, settings);
+
+        var items = Assert.Single(result.Levels).Items;
+        var unit = Assert.Single(items, i => i.Kind == BuildElementKind.Equipment);
+        Assert.Equal("AHU-Level1-1", unit.Tag);
+        Assert.InRange(unit.X, 30000, 35000);
+        Assert.InRange(unit.Y, 0, 6000);
+        Assert.All(result.Rooms.Where(r => r.Name is "Office" or "Corridor"), r =>
+        {
+            Assert.Equal("AHU-Level1-1", r.ServedBy);
+            Assert.Equal(0, r.Units);
+        });
+        Assert.Equal(1, Components(items, "Supply Air"));
+        Assert.Equal(1, Components(items, "Return Air"));
+        Assert.Contains(result.Notes, n => n.Contains("zoned", StringComparison.Ordinal));
+
+        // A piece joined at both ends is longer than its width, or the fittings on it cannot be built.
+        var ducts = items.Where(i => i.Kind == BuildElementKind.Duct).ToList();
+        bool Touches(BuildItem d, double x, double y) => ducts.Any(o => o != d && Math.Abs(o.OffsetMm - d.OffsetMm) < 1 && (Near(o.X, o.Y, x, y) || Near(o.X2!.Value, o.Y2!.Value, x, y)));
+        Assert.All(ducts.Where(d => Touches(d, d.X, d.Y) && Touches(d, d.X2!.Value, d.Y2!.Value)), d =>
+            Assert.True(Math.Sqrt(Math.Pow(d.X2!.Value - d.X, 2) + Math.Pow(d.Y2!.Value - d.Y, 2)) >= d.WidthMm!.Value, $"{d.Source}: piece ({d.X:0},{d.Y:0})-({d.X2:0},{d.Y2:0}) w {d.WidthMm} shorter than its width"));
+    }
+
+    [Fact]
+    public void Zoned_ResidentialUnitsKeepAUnitOfTheirOwn()
+    {
+        CatalogRoom[] rooms = [Room("201", "Apartment", 9000, 7000), Room("202", "Office", 9000, 7000, 9500)];
+        var catalog = Catalog(rooms);
+
+        var result = HvacDesigner.Design(rooms, catalog.Levels, Settings(catalog) with { Zoned = true });
+
+        Assert.Equal(1, result.Rooms.Single(r => r.Number == "201").Units);
+        Assert.Null(result.Rooms.Single(r => r.Number == "201").ServedBy);
+        Assert.Equal("AHU-Level1-1", result.Rooms.Single(r => r.Number == "202").ServedBy);
+    }
+
+    /// <summary>Duct runs of a system joined end to end (within 1 mm): 1 means every duct of it is one network.</summary>
+    private static bool Near(double x1, double y1, double x2, double y2) => Math.Abs(x1 - x2) < 1 && Math.Abs(y1 - y2) < 1;
+
+    private static int Components(IReadOnlyList<BuildItem> items, string system)
+    {
+        var ducts = items.Where(i => i.Kind == BuildElementKind.Duct && i.SystemTypeName == system).ToList();
+        var parent = Enumerable.Range(0, ducts.Count).ToArray();
+        int Find(int i) => parent[i] == i ? i : parent[i] = Find(parent[i]);
+        static (double, double)[] Ends(BuildItem d) => [(d.X, d.Y), (d.X2!.Value, d.Y2!.Value)];
+        for (var a = 0; a < ducts.Count; a++)
+        {
+            for (var b = a + 1; b < ducts.Count; b++)
+            {
+                if (Math.Abs(ducts[a].OffsetMm - ducts[b].OffsetMm) < 1
+                    && Ends(ducts[a]).Any(p => Ends(ducts[b]).Any(q => Math.Abs(p.Item1 - q.Item1) < 1 && Math.Abs(p.Item2 - q.Item2) < 1)))
+                {
+                    parent[Find(a)] = Find(b);
+                }
+            }
+        }
+
+        return Enumerable.Range(0, ducts.Count).Select(Find).Distinct().Count();
+    }
 }

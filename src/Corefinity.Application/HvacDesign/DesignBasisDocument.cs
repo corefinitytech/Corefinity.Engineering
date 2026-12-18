@@ -73,6 +73,11 @@ public sealed record DesignBasisDocument(
 {
     public const string AirHandlingUnitPerZone = "Air handling unit per zone";
 
+    /// <summary>A system type with this in its name gives every supplied room a unit of its own.</summary>
+    public const string PerRoomMarker = "per room";
+
+    public const string AirHandlingUnitPerRoom = "Air handling unit per room";
+
     /// <summary>The starting basis of a new project: standards and criteria filled in, site and envelope left to the engineer.</summary>
     public static DesignBasisDocument Default { get; } = new(
         [
@@ -212,6 +217,7 @@ public sealed record DesignBasisDocument(
             ReturnAirFraction = System.ReturnAirPercent / 100,
             MinUnitRoomM2 = System.MinUnitRoomM2,
             Basis = this,
+            Zoned = !System.SystemType.Contains(PerRoomMarker, StringComparison.OrdinalIgnoreCase),
         };
     }
 }

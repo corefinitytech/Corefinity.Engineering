@@ -9,7 +9,8 @@ namespace Corefinity.Application.HvacDesign;
 /// outdoor air and <see cref="CoolingSupplyLpsM2"/> × area; the cooling rate is a sizing estimate until loads are
 /// calculated, not an ASHRAE value. <see cref="ExhaustLpsM2"/> > 0 makes exhaust grilles instead of return grilles.
 /// <see cref="LightingWM2"/> and <see cref="EquipmentWM2"/> are the internal gains for loads: typical allowances to
-/// replace with the project's electrical design.
+/// replace with the project's electrical design. <see cref="OwnUnit"/> rooms get a unit of their own (dwellings, where
+/// each unit is metered and controlled apart); the others share a zone's air handling unit when the system is zoned.
 /// </summary>
 public sealed record RoomTypeRule(
     string Name,
@@ -22,7 +23,8 @@ public sealed record RoomTypeRule(
     double ExhaustLpsM2,
     string Basis,
     double LightingWM2 = 0,
-    double EquipmentWM2 = 0);
+    double EquipmentWM2 = 0,
+    bool OwnUnit = false);
 
 /// <summary>An equipment type the designer may choose, with the supply air it is taken to handle.</summary>
 public sealed record EquipmentChoice(string FamilyName, string TypeName, double CapacityLps);
@@ -51,7 +53,8 @@ public sealed record HvacDesignSettings(
     double WallClearanceMm,
     double ReturnAirFraction = 0.9,
     double MinUnitRoomM2 = 12,
-    DesignBasisDocument? Basis = null);
+    DesignBasisDocument? Basis = null,
+    bool Zoned = false);
 
 public static class DesignRules
 {
@@ -68,7 +71,7 @@ public static class DesignRules
         new("Restaurant / café dining", ["caf", "dining", "restaurant", "bar"], true, 3.8, 0.9, 70, 8, 0, "ASHRAE 62.1: restaurant dining Rp 3.8, Ra 0.9, 70 /100 m².", 10, 5),
         new("Retail", ["retail", "shop", "store", "commercial"], true, 3.8, 0.6, 15, 6, 0, "ASHRAE 62.1: sales Rp 3.8, Ra 0.6, 15 /100 m².", 12, 5),
         new("Office", ["office", "meeting", "conference"], true, 2.5, 0.3, 5, 5, 0, "ASHRAE 62.1: office Rp 2.5, Ra 0.3, 5 /100 m².", 10, 10.8),
-        new("Residential unit", ["unit", "apartment", "loft", "residence", "bedroom", "living"], true, 2.5, 0.3, 4, 4, 0, "ASHRAE 62.1 dwelling unit rates Rp 2.5, Ra 0.3 (62.2 governs dwellings in the US).", 6, 5),
+        new("Residential unit", ["unit", "apartment", "loft", "residence", "bedroom", "living"], true, 2.5, 0.3, 4, 4, 0, "ASHRAE 62.1 dwelling unit rates Rp 2.5, Ra 0.3 (62.2 governs dwellings in the US).", 6, 5, OwnUnit: true),
         new("Lobby", ["lobby", "entry", "reception"], true, 2.5, 0.3, 10, 4, 0, "ASHRAE 62.1: main entry lobby Rp 2.5, Ra 0.3, 10 /100 m².", 10, 2),
         new("Corridor", ["corridor", "hall", "circulation"], true, 0, 0.3, 0, 3, 0, "ASHRAE 62.1: corridors Ra 0.3.", 5, 0),
         new("Storage", ["storage", "store room", "closet"], true, 0, 0.6, 0, 2, 0, "ASHRAE 62.1: storage Ra 0.6.", 5, 0),

@@ -50,6 +50,8 @@ Milestone 8:
   model's project position; equipment capacity is read
   from type names as nominal tons; ducts are sized by equal friction but not checked against beams, columns or the
   ceiling void (the void depth is recorded, not yet used); duct pressure drop is not summed to a fan static
-  pressure; exhaust ducts end open; one unit per room, no central plant, risers or shafts; only one system type;
-  rooms of more than two units have middle units that may not connect.
+  pressure; exhaust ducts end open. Zoning (D-033) groups rooms along each level by capacity only (not by orientation
+  or use schedule), finds plant rooms by name, and does not apply the ASHRAE 62.1 multiple-zone outdoor air
+  correction; mains and room runs share one height, so they are not checked for crossings; no central plant, risers
+  or shafts; per-room units in rooms of more than two units have middle units that may not connect.
 - No customer requirements are captured. The Qatar prospect's needs are unknown and nothing here is based on them.
