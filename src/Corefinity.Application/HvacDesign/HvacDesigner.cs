@@ -122,8 +122,8 @@ public static class HvacDesigner
             var heights = group.Where(r => r.HeightMm > CeilingOf(r, settings)).Select(r => r.HeightMm).ToList();
             var span = new CatalogLevelSpan(levelName, group.First().LevelElevationMm, group.Max(r => CeilingOf(r, settings)),
                 heights.Count > 0 ? group.First().LevelElevationMm + heights.Min() : null);
+            var levelSettings = PhysicalFit.Fit(group.ToList(), ref span, beams ?? [], settings, out var fitNote);
             spans.Add(span);
-            var levelSettings = PhysicalFit.Fit(group.ToList(), span, beams ?? [], settings, out var fitNote, risers ? 1 : 0);
             var items = new List<BuildItem>();
             var levelNotes = new List<string>();
             if (fitNote is not null)

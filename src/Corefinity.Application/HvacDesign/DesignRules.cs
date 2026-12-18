@@ -62,6 +62,9 @@ public sealed record HvacDesignSettings(
 
 public static class DesignRules
 {
+    /// <summary>Families with "fan" in their name that are not fans: fan coils and fan-powered terminal boxes.</summary>
+    private static readonly string[] NotFans = ["coil", "vav", "powered", "terminal", "box"];
+
     /// <summary>
     /// Room types with ASHRAE 62.1 (Tables 6.2.2.1 and 6.5, SI) ventilation and exhaust rates. Check them against the
     /// edition the project uses; they are defaults to edit, not a substitute for the engineer's design basis.
@@ -147,7 +150,8 @@ public static class DesignRules
             WallClearanceMm: 600)
         {
             ExhaustFan = equipment
-                .Where(t => t.FamilyName.Contains("fan", StringComparison.OrdinalIgnoreCase) && !t.FamilyName.Contains("coil", StringComparison.OrdinalIgnoreCase))
+                .Where(t => t.FamilyName.Contains("fan", StringComparison.OrdinalIgnoreCase)
+                    && !NotFans.Any(w => t.FamilyName.Contains(w, StringComparison.OrdinalIgnoreCase)))
                 .OrderByDescending(t => t.FamilyName.Contains("exhaust", StringComparison.OrdinalIgnoreCase))
                 .Select(t => new EquipmentChoice(t.FamilyName, t.TypeName, NominalCapacityLps(t.TypeName)))
                 .FirstOrDefault(),

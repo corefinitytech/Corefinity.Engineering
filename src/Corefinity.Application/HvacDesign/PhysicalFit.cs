@@ -22,11 +22,21 @@ internal static class PhysicalFit
     /// <summary>Shallowest duct the designer makes, mm.</summary>
     internal const double MinDepthMm = 150;
 
+    /// <summary>Lowest ceiling the designer assumes where the model has none, mm.</summary>
+    internal const double MinAssumedCeilingMm = 2400;
+
+    /// <summary>
+    /// Share of the beam length over a level's rooms that may sit lower than the soffit the ducts are fitted under:
+    /// ducts are fitted to the typical structure, and the deeper beams (transfer beams, girders) are listed by the clash
+    /// check for local coordination (a sleeve, a local drop or a reroute).
+    /// </summary>
+    internal const double DeepBeamShare = 0.25;
+
     /// <summary>
     /// The settings for one level with the duct depth limit that fits, and a note saying what set it (null when the
     /// design basis depth already fits).
     /// </summary>
-    public static HvacDesignSettings Fit(IReadOnlyList<CatalogRoom> rooms, CatalogLevelSpan span, IReadOnlyList<CatalogBeam> beams, HvacDesignSettings s, out string? note,
+    public static HvacDesignSettings Fit(IReadOnlyList<CatalogRoom> rooms, ref CatalogLevelSpan span, IReadOnlyList<CatalogBeam> beams, HvacDesignSettings s, out string? note,
         int extraLayers = 0)
     {
         note = null;
@@ -42,21 +52,54 @@ internal static class PhysicalFit
             return s;
         }
 
-        // Supply and return; exhaust where a room has it; the outdoor air branch from the riser when there is one.
-        var layers = (served.Any(r => DesignRules.Classify(r.Name, s.RoomTypes) is { ExhaustLpsM2: > 0 }) ? 3 : 2) + extraLayers;
-        var space = top.Value - span.CeilingMm - HvacDesigner.TerminalDropMm - ((layers - 1) * LayerGapMm);
-        var fit = Math.Floor(space / layers / 50) * 50;
+        // Supply below, return or exhaust above it (a room has one or the other). The outdoor air branch from a riser
+        // runs above them only from the shaft to the plant: it is not fitted level-wide, and the checks list it where it
+        // does not fit.
+        var layers = 2 + extraLayers;
+        double Depth(double ceiling) => Math.Floor((top.Value - ceiling - HvacDesigner.TerminalDropMm - ((layers - 1) * LayerGapMm)) / layers / 50) * 50;
+        var fit = Depth(span.CeilingMm);
         if (fit >= s.DuctHeightMm)
         {
             return s;
         }
 
+        // Where the model has no ceiling the ceiling height is the designer's own assumption: lower it, not below
+        // MinAssumedCeilingMm, until the ducts fit (a coordination proposal, stated in the note).
+        var lowered = string.Empty;
+        if (served.Any(r => r.CeilingMm is not > 1800))
+        {
+            var assumed = s.DefaultCeilingMm;
+            var trial = s;
+            while (assumed - 100 >= MinAssumedCeilingMm && Depth(Ceiling(served, trial)) < s.DuctHeightMm)
+            {
+                assumed -= 100;
+                trial = s with { DefaultCeilingMm = assumed };
+            }
+
+            if (assumed < s.DefaultCeilingMm)
+            {
+                var basis = s.DefaultCeilingMm;
+                s = trial;
+                span = span with { CeilingMm = Ceiling(served, s) };
+                fit = Depth(span.CeilingMm);
+                lowered = string.Create(CultureInfo.InvariantCulture, $" Rooms without a ceiling in the model get an assumed ceiling of {assumed:0} mm (basis {basis:0} mm) to leave room for the ducts: confirm with the architect.");
+            }
+        }
+
+        if (fit >= s.DuctHeightMm)
+        {
+            note = lowered.Trim();
+            return s;
+        }
+
         var depth = Math.Max(MinDepthMm, fit);
-        note = fit >= MinDepthMm
+        note = (fit >= MinDepthMm
             ? string.Create(CultureInfo.InvariantCulture, $"Ducts at most {depth:0} mm deep on this level to fit {layers} layer(s) under {why} ({top:0} mm above the level; ceiling {span.CeilingMm:0} mm).")
-            : string.Create(CultureInfo.InvariantCulture, $"Not enough space above the ceiling: {why} leaves {top - span.CeilingMm:0} mm over the {span.CeilingMm:0} mm ceiling for {layers} duct layer(s); ducts are {MinDepthMm:0} mm deep and will clash. Raise the structure, lower the ceiling or route these ducts elsewhere.");
+            : string.Create(CultureInfo.InvariantCulture, $"Not enough space above the ceiling: {why} leaves {top - span.CeilingMm:0} mm over the {span.CeilingMm:0} mm ceiling for {layers} duct layer(s); ducts are {MinDepthMm:0} mm deep and will clash. Raise the structure, lower the ceiling or route these ducts elsewhere.")) + lowered;
         return s with { DuctHeightMm = depth };
     }
+
+    private static double Ceiling(IReadOnlyList<CatalogRoom> served, HvacDesignSettings s) => served.Max(r => HvacDesigner.CeilingOf(r, s));
 
     /// <summary>The highest a duct's top may be on the level (mm above the level), and what limits it.</summary>
     internal static (double? Top, string Why) Top(IReadOnlyList<CatalogRoom> served, CatalogLevelSpan span, IReadOnlyList<CatalogBeam> beams, HvacDesignSettings s)
@@ -82,9 +125,25 @@ internal static class PhysicalFit
             Lower(span.CeilingMm + voidMm, "the ceiling void of the design basis");
         }
 
-        foreach (var beam in Over(served, span, beams))
+        // The typical soffit: the one that DeepBeamShare of the beam length over the rooms sits below.
+        var over = Over(served, span, beams).Select(b => (Soffit: b.BottomMm, Length: Math.Sqrt(((b.X2 - b.X1) * (b.X2 - b.X1)) + ((b.Y2 - b.Y1) * (b.Y2 - b.Y1)))))
+            .OrderBy(b => b.Soffit).ToList();
+        if (over.Count > 0)
         {
-            Lower(beam.BottomMm - span.ElevationMm - ClearanceMm, "the beams over its rooms");
+            var total = over.Sum(b => b.Length);
+            var run = 0.0;
+            var typical = over[^1].Soffit;
+            foreach (var b in over)
+            {
+                run += b.Length;
+                if (run >= DeepBeamShare * total)
+                {
+                    typical = b.Soffit;
+                    break;
+                }
+            }
+
+            Lower(typical - span.ElevationMm - ClearanceMm, "the typical beam soffit over its rooms (deeper beams are listed by the clash check)");
         }
 
         return (top, why);

@@ -440,6 +440,11 @@ air terminals and route ducts, milestone by milestone, with Autodesk default fam
   void of the design basis. Ducts run in layers (supply, return, and exhaust where a room has exhaust) with the
   terminal drop below and 100 mm between layers; the depth that fits becomes the level's duct depth limit and equal
   friction widens the ducts to carry the same air. When even 150 mm does not fit, the plan says so on that level.
+- **Typical structure:** ducts are fitted under the typical beam soffit over the level's rooms (the soffit that a
+  quarter of the beam length sits below), not the deepest beam; deeper beams (transfer beams, girders) are listed by
+  the clash check for local coordination. Rooms with no ceiling in the model get an assumed ceiling lowered in 100 mm
+  steps, not below 2400 mm, until the ducts fit, and the level's notes say so. Exhaust runs in the return layer (a
+  room has return grilles or exhaust, never both), so two layers are fitted.
 - **Check:** every duct piece is tested against every beam it passes under (plan overlap of duct and beam widths, duct
   top above the soffit); the standards check lists the clashes, or "not checked" when no beams were read.
 - Not included: penetrations through beams (sleeves need the structural engineer), columns, sprinkler mains and cable

@@ -41,7 +41,8 @@ internal sealed class SharedLevel(double supplyBottomMm, double ductHeightMm)
 
     public double ReturnCentre => SupplyBottom + ductHeightMm + 100 + (ductHeightMm / 2);
 
-    public double ExhaustBottom => SupplyBottom + (2 * (ductHeightMm + 100));
+    /// <summary>Exhaust runs in the return layer: a room with exhaust has no return grilles, so the two never meet in a room.</summary>
+    public double ExhaustBottom => SupplyBottom + ductHeightMm + 100;
 }
 
 /// <summary>

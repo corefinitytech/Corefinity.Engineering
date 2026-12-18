@@ -100,14 +100,22 @@ internal static class Risers
                 }
             }
 
+            // As many units of the largest loaded type as the outdoor air needs, side by side on the roof.
             var fahuAir = outdoor.Sum();
-            var fahu = s.Equipment.FirstOrDefault(e => e.CapacityLps >= fahuAir) ?? s.Equipment[^1];
-            var fahuAt = frame.ToWorld(new CadPoint(local.X - (oaSize.WidthMm / 2) - RoofUnitOffsetMm, local.Y));
-            top.Items.Add(BuildItem.Designed(++top.Sequence, BuildElementKind.Equipment, "FAHU-1", "Design: roof fresh air unit", fahu.FamilyName, fahu.TypeName, null,
-                fahuAt.X, fahuAt.Y, null, null, roof, frame.Degrees, null, null));
-            HvacDesigner.Chose("FAHU-1", fahu, fahuAir, []);
+            var count = Math.Max(1, (int)Math.Ceiling(fahuAir / s.Equipment[^1].CapacityLps));
+            var each = fahuAir / count;
+            var fahu = s.Equipment.FirstOrDefault(e => e.CapacityLps >= each) ?? s.Equipment[^1];
+            for (var n = 0; n < count; n++)
+            {
+                var tag = string.Create(CultureInfo.InvariantCulture, $"FAHU-{n + 1}");
+                var fahuAt = frame.ToWorld(new CadPoint(local.X - (oaSize.WidthMm / 2) - (RoofUnitOffsetMm * (n + 1)), local.Y));
+                top.Items.Add(BuildItem.Designed(++top.Sequence, BuildElementKind.Equipment, tag, "Design: roof fresh air unit", fahu.FamilyName, fahu.TypeName, null,
+                    fahuAt.X, fahuAt.Y, null, null, roof, frame.Degrees, null, null));
+                HvacDesigner.Chose(tag, fahu, each, []);
+            }
+
             notes.Add(string.Create(CultureInfo.InvariantCulture,
-                $"FAHU-1 ({fahu.FamilyName} : {fahu.TypeName}) on the roof treats {fahuAir:0} L/s of outdoor air and feeds every level's units through the outdoor air riser {where}{(fahuAir > fahu.CapacityLps ? "; it needs a larger unit type than any loaded" : string.Empty)}."));
+                $"{(count == 1 ? "FAHU-1" : $"FAHU-1 to FAHU-{count}")} ({fahu.FamilyName} : {fahu.TypeName}) on the roof treat{(count == 1 ? "s" : string.Empty)} {fahuAir:0} L/s of outdoor air and feed every level's units through the outdoor air riser {where}."));
         }
 
         if (exhaust.Sum() > 0)
@@ -183,13 +191,9 @@ internal static class Risers
         [.. HvacDesigner.UnitsOn(w.LevelName).Join(
             w.Items.Where(i => i.Kind == BuildElementKind.Equipment && i.Tag is not null), u => u.Tag, i => i.Tag, (u, i) => (new CadPoint(i.X, i.Y), u.OutdoorLps))];
 
-    /// <summary>The outdoor air layer: above supply, return and (where the level has it) exhaust.</summary>
-    private static double OutdoorCentre(LevelWork w, HvacDesignSettings s)
-    {
-        var bottom = HvacDesigner.SharedBottom(w.Rooms, s);
-        var below = HvacDesigner.ExhaustEnds.Any(e => e.Level == w.LevelName) ? 3 : 2;
-        return bottom + (below * (w.DuctHeightMm + 100)) + (w.DuctHeightMm / 2);
-    }
+    /// <summary>The outdoor air layer: above supply and return (or exhaust).</summary>
+    private static double OutdoorCentre(LevelWork w, HvacDesignSettings s) =>
+        HvacDesigner.SharedBottom(w.Rooms, s with { DuctHeightMm = w.DuctHeightMm }) + (2 * (w.DuctHeightMm + 100)) + (w.DuctHeightMm / 2);
 
     /// <summary>The exhaust main sits at the height of the level's exhaust ducts (the most common one), else under the outdoor air.</summary>
     private static double ExhaustCentre(LevelWork w, HvacDesignSettings s, double outdoorCentre)

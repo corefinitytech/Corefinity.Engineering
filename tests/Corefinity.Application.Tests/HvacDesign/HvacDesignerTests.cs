@@ -286,8 +286,8 @@ public sealed class HvacDesignerTests
         var catalog = Catalog(rooms);
         var settings = Settings(catalog) with { Zoned = true };
 
-        // Beams every 7.5 m across the building, soffit 4000 mm: 4000 - 50 - 2700 - 350 - 2 x 100 = 700 mm for three layers.
-        CatalogBeam[] beams = [.. Enumerable.Range(0, 5).Select(i => new CatalogBeam("Structure", (i * 7500) + 3700, -500, (i * 7500) + 3700, 9000, 4000, 4600, 300))];
+        // Beams every 7.5 m across the building, soffit 3600 mm: 3600 - 50 - 2700 - 350 - 100 = 400 mm for two layers.
+        CatalogBeam[] beams = [.. Enumerable.Range(0, 5).Select(i => new CatalogBeam("Structure", (i * 7500) + 3700, -500, (i * 7500) + 3700, 9000, 3600, 4200, 300))];
         var result = HvacDesigner.Design(rooms, catalog.Levels, settings, beams);
 
         var ducts = Assert.Single(result.Levels).Items.Where(i => i.Kind == BuildElementKind.Duct).ToList();
