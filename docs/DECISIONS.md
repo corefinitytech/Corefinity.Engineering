@@ -446,7 +446,10 @@ air terminals and route ducts, milestone by milestone, with Autodesk default fam
   height from Revit, less 50 mm), the soffit of any beam over the level's served rooms (less 50 mm) and the ceiling
   void of the design basis. Ducts run in layers (supply, return, and exhaust where a room has exhaust) with the
   terminal drop below and 100 mm between layers; the depth that fits becomes the level's duct depth limit and equal
-  friction widens the ducts to carry the same air. When even 150 mm does not fit, the plan says so on that level.
+  friction widens the ducts (up to 8:1 instead of the usual 4:1) to carry the same air. When not even 150 mm deep
+  ducts fit, the ducts keep their design-basis size, so friction and velocity still hold, and the level's notes and
+  the clash checks state the space they need: undersized ducts would only hide the clash. Risers (in a shaft, not a
+  ceiling void) may be up to 1000 mm deep, and every piece between a riser and a level's ducts is sized as a main.
 - **Typical structure:** ducts are fitted under the typical beam soffit over the level's rooms (the soffit that a
   quarter of the beam length sits below), not the deepest beam; deeper beams (transfer beams, girders) are listed by
   the clash check for local coordination. Rooms with no ceiling in the model get an assumed ceiling lowered in 100 mm

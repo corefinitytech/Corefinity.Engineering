@@ -164,7 +164,7 @@ public static class DesignAudit
             var over = set.Where(d => d.Size.VelocityMps > limit + 1e-6).ToList();
             checks.Add(new DesignCheck("ASHRAE Fundamentals, duct design (noise)", string.Create(CultureInfo.InvariantCulture, $"Velocity in {name} at or under {limit:0.#} m/s"),
                 over.Count == 0 ? CheckOutcome.Pass : CheckOutcome.Fail,
-                string.Create(CultureInfo.InvariantCulture, $"{set.Count} piece(s); highest {set.Max(d => d.Size.VelocityMps):0.##} m/s{(over.Count > 0 ? $"; {over.Count} over" : string.Empty)}.")));
+                string.Create(CultureInfo.InvariantCulture, $"{set.Count} piece(s); highest {set.Max(d => d.Size.VelocityMps):0.##} m/s{(over.Count > 0 ? $"; {over.Count} over ({string.Join("; ", over.OrderByDescending(d => d.Size.VelocityMps).Select(d => $"{d.LevelName} {d.Source} {d.Size.VelocityMps:0.#} m/s").Distinct().Take(3))})" : string.Empty)}.")));
         }
     }
 

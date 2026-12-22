@@ -75,7 +75,8 @@ internal static class Risers
 
         var (at, where) = Place(ordered, s);
         var frame = Axis(ordered, s);
-        var depth = Math.Max(s.DuctHeightMm, 500);
+        // A riser stands in a shaft, not a ceiling void: its depth is limited by the shaft, so let it grow to 1000 mm.
+        var depth = Math.Max(s.DuctHeightMm, 1000);
         var oaSize = Size(outdoor.Sum(), s, depth);
         var exSize = Size(exhaust.Sum(), s, depth);
         var local = frame.ToLocal(at);
@@ -178,7 +179,8 @@ internal static class Risers
         var levelSettings = s with { DuctHeightMm = w.DuctHeightMm };
         var previous = HvacDesigner.CurrentLevel;
         HvacDesigner.CurrentLevel = w.LevelName;
-        Zoning.Tree(w.Items, ref sequence, source, levelSettings, system, frame, root, root.Y, targets, centre, tag);
+        // Every piece between the riser and a level's ducts carries a whole system's air: size them all as mains.
+        Zoning.Tree(w.Items, ref sequence, source, levelSettings, system, frame, root, root.Y, targets, centre, tag, allMains: true);
         HvacDesigner.CurrentLevel = previous;
         w.Sequence = sequence;
         if (w.Items.Count == level)

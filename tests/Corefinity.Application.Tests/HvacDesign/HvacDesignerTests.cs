@@ -331,6 +331,28 @@ public sealed class HvacDesignerTests
     }
 
     [Fact]
+    public void BeamsTooLowForAnyDuct_KeepTheDesignSize_AndTheClashIsReported_NotHiddenInUndersizedDucts()
+    {
+        CatalogRoom[] rooms =
+        [
+            Room("C1", "Corridor", 30000, 2400) with { HeightMm = 4500 },
+            Room("101", "Office", 7000, 6000, 0, 2400) with { HeightMm = 4500 },
+            Room("102", "Office", 7000, 6000, 7500, 2400) with { HeightMm = 4500 },
+            Room("M1", "Mechanical Room", 5000, 6000, 30000, 0) with { HeightMm = 4500 },
+        ];
+        var catalog = Catalog(rooms);
+        var settings = Settings(catalog) with { Zoned = true };
+
+        // Soffit 2900 mm over a 2700 mm ceiling (no lower ceiling is assumed: the model gives one): no room for ducts.
+        CatalogBeam[] beams = [.. Enumerable.Range(0, 5).Select(i => new CatalogBeam("Structure", (i * 7500) + 3700, -500, (i * 7500) + 3700, 9000, 2900, 3500, 300))];
+        var result = HvacDesigner.Design(rooms, catalog.Levels, settings, beams);
+
+        Assert.Contains(result.Levels[0].Notes, n => n.Contains("keep their design size", StringComparison.Ordinal));
+        Assert.Equal(CheckOutcome.Pass, result.Checks.Single(c => c.Check.StartsWith("Equal friction", StringComparison.Ordinal)).Outcome);
+        Assert.Equal(CheckOutcome.Fail, result.Checks.Single(c => c.Check == "Ducts below the beams").Outcome);
+    }
+
+    [Fact]
     public void TwoStoreys_GetOutdoorAirAndExhaustRisers_ToTheRoof_SizedForTheLevelsTheyServe()
     {
         CatalogRoom Floor(string n, string name, double w, double d, double x, double y, double level) => Room(n, name, w, d, x, y, level: level);

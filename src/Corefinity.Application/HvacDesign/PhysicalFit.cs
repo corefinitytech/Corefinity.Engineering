@@ -92,12 +92,26 @@ internal static class PhysicalFit
             return s;
         }
 
-        var depth = Math.Max(MinDepthMm, fit);
-        note = (fit >= MinDepthMm
-            ? string.Create(CultureInfo.InvariantCulture, $"Ducts at most {depth:0} mm deep on this level to fit {layers} layer(s) under {why} ({top:0} mm above the level; ceiling {span.CeilingMm:0} mm).")
-            : string.Create(CultureInfo.InvariantCulture, $"Not enough space above the ceiling: {why} leaves {top - span.CeilingMm:0} mm over the {span.CeilingMm:0} mm ceiling for {layers} duct layer(s); ducts are {MinDepthMm:0} mm deep and will clash. Raise the structure, lower the ceiling or route these ducts elsewhere.")) + lowered;
-        return s with { DuctHeightMm = depth };
+        if (fit < MinDepthMm)
+        {
+            // Squeezing the ducts flatter than this would only trade the clash for ducts that cannot carry their air:
+            // keep them sized to the basis (design friction and velocity hold) and state the space they need.
+            var needed = (layers * s.DuctHeightMm) + ((layers - 1) * LayerGapMm) + HvacDesigner.TerminalDropMm;
+            note = string.Create(CultureInfo.InvariantCulture,
+                $"Not enough space above the ceiling: {why} leaves {top - span.CeilingMm:0} mm over the {span.CeilingMm:0} mm ceiling, and {layers} layer(s) of {s.DuctHeightMm:0} mm ducts need {needed:0} mm. The ducts keep their design size and are listed by the clash checks: raise the structure, lower the ceiling, run the mains between the beams or route them elsewhere.") + lowered;
+            return s;
+        }
+
+        note = string.Create(CultureInfo.InvariantCulture,
+            $"Ducts at most {fit:0} mm deep on this level to fit {layers} layer(s) under {why} ({top:0} mm above the level; ceiling {span.CeilingMm:0} mm); they may be up to {ShallowAspect:0}:1 wide to keep the design friction.") + lowered;
+        return s with { DuctHeightMm = fit, MaxAspect = ShallowAspect };
     }
+
+    /// <summary>
+    /// Widest aspect ratio a duct takes where the void limits its depth. 4:1 is the usual economy limit; wider ducts
+    /// cost more sheet metal and stiffening but carry the air at the design friction in a shallow void.
+    /// </summary>
+    internal const double ShallowAspect = 8;
 
     private static double Ceiling(IReadOnlyList<CatalogRoom> served, HvacDesignSettings s) => served.Max(r => HvacDesigner.CeilingOf(r, s));
 

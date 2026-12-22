@@ -325,7 +325,7 @@ public static class HvacDesigner
         }
 
         var zones = Math.Max(1, (int)Math.Ceiling(duty / largest.CapacityLps));
-        var estimatedTrunk = DuctSizer.Size(Math.Min(supplyAir, largest.CapacityLps), s.FrictionPaPerM, s.TrunkVelocityMps, s.DuctHeightMm).WidthMm;
+        var estimatedTrunk = DuctSizer.Size(Math.Min(supplyAir, largest.CapacityLps), s.FrictionPaPerM, s.TrunkVelocityMps, s.DuctHeightMm, maxAspect: s.MaxAspect).WidthMm;
         var gap = Math.Max(UnitToTrunkMm, (2.5 * estimatedTrunk) + 600);
         var reserve = gap + UnitClearanceMm;
         var supplyPoints = supplyAir > 0 ? Grid(outline, supplyAir / s.Supply.CapacityLps, s, reserve, zones > 1 ? reserve : 0) : [];
@@ -490,7 +490,7 @@ public static class HvacDesigner
                 flow = terminals.Count(t => Math.Abs(t.X - a.X) <= ColumnToleranceMm && (up ? t.Y > mid.Y : t.Y < mid.Y)) * flowPerTerminal;
             }
 
-            var size = DuctSizer.Size(Math.Max(flow, flowPerTerminal), s.FrictionPaPerM, owner.Trunk ? s.TrunkVelocityMps : s.BranchVelocityMps, s.DuctHeightMm);
+            var size = DuctSizer.Size(Math.Max(flow, flowPerTerminal), s.FrictionPaPerM, owner.Trunk ? s.TrunkVelocityMps : s.BranchVelocityMps, s.DuctHeightMm, maxAspect: s.MaxAspect);
             Sized(source, Math.Max(flow, flowPerTerminal), size, owner.Trunk);
             sized.Add((a, b, size));
         }

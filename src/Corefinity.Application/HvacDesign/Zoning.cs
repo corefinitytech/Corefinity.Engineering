@@ -104,7 +104,7 @@ internal static class Zoning
             var zoneCentre = new CadPoint(zone.Average(r => Centre(r.Room).X), zone.Average(r => Centre(r.Room).Y));
             var plant = plants.OrderBy(p => Centre(p).DistanceTo(zoneCentre)).FirstOrDefault();
             var towards = plant is null ? (CadPoint?)null : frame.ToLocal(Centre(plant));
-            var mainGap = DuctSizer.Size(zone.Sum(r => r.SupplyLps), s.FrictionPaPerM, s.TrunkVelocityMps, s.DuctHeightMm).WidthMm + FittingMarginMm;
+            var mainGap = DuctSizer.Size(zone.Sum(r => r.SupplyLps), s.FrictionPaPerM, s.TrunkVelocityMps, s.DuctHeightMm, maxAspect: s.MaxAspect).WidthMm + FittingMarginMm;
             foreach (var room in zone.Where(r => r != host))
             {
                 RoomRuns(room, frame, v, towards, s, shared, mainGap, supply, returns, items, ref sequence);
@@ -123,7 +123,7 @@ internal static class Zoning
 
             var zoneSupply = zone.Sum(r => r.SupplyLps);
             var unit = s.Equipment.FirstOrDefault(e => e.CapacityLps >= zone.Sum(r => r.DutyLps)) ?? largest;
-            var trunk = DuctSizer.Size(zoneSupply, s.FrictionPaPerM, s.TrunkVelocityMps, s.DuctHeightMm).WidthMm;
+            var trunk = DuctSizer.Size(zoneSupply, s.FrictionPaPerM, s.TrunkVelocityMps, s.DuctHeightMm, maxAspect: s.MaxAspect).WidthMm;
             var gap = Math.Clamp((2.5 * trunk) + 600, HvacDesigner.UnitToTrunkMm, 3400);
             var uMin = supply.Min(p => p.P.X);
             CadPoint unitAt;
@@ -246,7 +246,7 @@ internal static class Zoning
     private static (double StartU, double TrunkV) Leg(SharedRoom room, HvacDesigner.Frame frame, double v, IReadOnlyList<CadPoint> points, double spacing,
         double trunkV, bool fromMin, double flowLps, HvacDesignSettings s)
     {
-        var width = DuctSizer.Size(flowLps, s.FrictionPaPerM, s.TrunkVelocityMps, s.DuctHeightMm).WidthMm;
+        var width = DuctSizer.Size(flowLps, s.FrictionPaPerM, s.TrunkVelocityMps, s.DuctHeightMm, maxAspect: s.MaxAspect).WidthMm;
         var leg = width + FittingMarginMm;
         var stub = Math.Max(Math.Min(spacing / 2, 600), leg);
         var first = fromMin ? points.Min(p => p.X) : points.Max(p => p.X);
@@ -289,7 +289,7 @@ internal static class Zoning
     /// air of the points beyond it, found by walking the pieces out from the root.
     /// </summary>
     internal static void Tree(List<BuildItem> items, ref int sequence, string source, HvacDesignSettings s, string system, HvacDesigner.Frame frame,
-        CadPoint root, double v, IReadOnlyList<(CadPoint P, double Flow)> points, double centreMm, string? tag = null)
+        CadPoint root, double v, IReadOnlyList<(CadPoint P, double Flow)> points, double centreMm, string? tag = null, bool allMains = false)
     {
         var segments = new List<(CadPoint A, CadPoint B)>();
         var lo = Math.Min(points.Min(p => p.P.X), root.X);
@@ -375,8 +375,8 @@ internal static class Zoning
             var child = parentPiece[ends[e].A] == e ? ends[e].A : parentPiece[ends[e].B] == e ? ends[e].B : -1;
             var flow = child >= 0 ? beyond[child] : smallest;
             var (a, b) = pieces[e];
-            var main = mains.Any(m => HvacDesigner.OnSegment(m.A, m.B, a) && HvacDesigner.OnSegment(m.A, m.B, b));
-            var size = DuctSizer.Size(Math.Max(flow, smallest), s.FrictionPaPerM, main ? s.TrunkVelocityMps : s.BranchVelocityMps, s.DuctHeightMm);
+            var main = allMains || mains.Any(m => HvacDesigner.OnSegment(m.A, m.B, a) && HvacDesigner.OnSegment(m.A, m.B, b));
+            var size = DuctSizer.Size(Math.Max(flow, smallest), s.FrictionPaPerM, main ? s.TrunkVelocityMps : s.BranchVelocityMps, s.DuctHeightMm, maxAspect: s.MaxAspect);
             HvacDesigner.Sized(source, Math.Max(flow, smallest), size, main);
             var wa = frame.ToWorld(a);
             var wb = frame.ToWorld(b);

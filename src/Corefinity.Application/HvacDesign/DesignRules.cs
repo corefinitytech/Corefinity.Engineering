@@ -58,6 +58,9 @@ public sealed record HvacDesignSettings(
 {
     /// <summary>The exhaust fan family put on the roof over the exhaust riser; null when the model has none loaded.</summary>
     public EquipmentChoice? ExhaustFan { get; init; }
+
+    /// <summary>Widest rectangular duct, as width over depth (4:1 unless the void limits the depth).</summary>
+    public double MaxAspect { get; init; } = 4;
 }
 
 public static class DesignRules
