@@ -142,7 +142,7 @@ public sealed partial class HvacBuilderViewModel(UseCaseRunner runner, ProjectCo
 
     public bool IsInstanceRule => !IsDuctRule;
 
-    public override Task OnNavigatedToAsync() => ExecuteAsync(ReloadAsync);
+    public override Task OnNavigatedToAsync() => ExecuteAsync(() => ReloadAsync());
 
     partial void OnSelectedModelChanged(RevitModelView? value) => _ = ExecuteAsync(LoadCatalogAsync);
 
@@ -247,7 +247,9 @@ public sealed partial class HvacBuilderViewModel(UseCaseRunner runner, ProjectCo
         }
 
         var outcome = await Runner.RunAsync<IRevitIntegrationService, ExchangeOutcome>((s, ct) => s.ReceiveAsync(project.Id, ct)).ConfigureAwait(true);
-        await ReloadAsync().ConfigureAwait(true);
+
+        // A catalog comes from the model open in Revit, which is the one snapshotted last: show that one.
+        await ReloadAsync(newest: outcome.Summary.Contains("catalog of", StringComparison.Ordinal)).ConfigureAwait(true);
         StatusMessage = outcome.Summary;
     });
 
@@ -446,7 +448,7 @@ public sealed partial class HvacBuilderViewModel(UseCaseRunner runner, ProjectCo
         StatusMessage = "Drawing read. Select a block or a line layer to make a rule for it.";
     }
 
-    private async Task ReloadAsync()
+    private async Task ReloadAsync(bool newest = false)
     {
         if (ProjectContext.Current is not { } project)
         {
@@ -454,9 +456,9 @@ public sealed partial class HvacBuilderViewModel(UseCaseRunner runner, ProjectCo
         }
 
         var models = await Runner.RunAsync<IRevitIntegrationService, IReadOnlyList<RevitModelView>>((s, ct) => s.ListModelsAsync(project.Id, ct)).ConfigureAwait(true);
-        var selected = SelectedModel?.Id;
+        var selected = newest ? null : SelectedModel?.Id;
         Models.Clear();
-        foreach (var model in models)
+        foreach (var model in models.OrderByDescending(m => m.LatestSnapshotAtUtc))
         {
             Models.Add(model);
         }
